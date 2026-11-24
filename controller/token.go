@@ -362,6 +362,8 @@ func AddToken(c *gin.Context) {
 		Group:              token.Group,
 		CrossGroupRetry:    token.CrossGroupRetry,
 		AutoGroups:         token.AutoGroups,
+		MeteoriteContinue:  token.MeteoriteContinue,
+		MeteoritePoolOrder: model.MeteoriteCleanPoolOrder(token.MeteoritePoolOrder),
 	}
 	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
 	err = cleanToken.Insert()
@@ -456,6 +458,8 @@ func UpdateToken(c *gin.Context) {
 		cleanToken.ModelLimitsEnabled = token.ModelLimitsEnabled
 		cleanToken.ModelLimits = token.ModelLimits
 		cleanToken.AllowIps = token.AllowIps
+		cleanToken.MeteoriteContinue = token.MeteoriteContinue
+		cleanToken.MeteoritePoolOrder = model.MeteoriteCleanPoolOrder(token.MeteoritePoolOrder)
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}

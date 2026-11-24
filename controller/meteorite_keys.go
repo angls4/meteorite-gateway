@@ -16,12 +16,13 @@ type meteoriteKeyView struct {
 	Continue    bool   `json:"continue"`
 	RpmLimit    int    `json:"rpm_limit"`
 	TpmLimit    int    `json:"tpm_limit"`
+	// Legacy marks a key that was a free key before D-003; its owner sees one banner.
+	Legacy    bool   `json:"legacy"`
+	PoolOrder string `json:"pool_order"`
 }
 
 func meteoriteKeyOf(t *model.Token) meteoriteKeyView {
 	kind := "regular"
-	if t.MeteoriteKind == model.MeteoriteKindFree {
-		kind = "free"
-	}
-	return meteoriteKeyView{t.Id, t.Name, kind, t.Status, t.CreatedTime, model.MeteoriteMaskKey(t.Key), t.MeteoriteContinue, t.RpmLimit, t.TpmLimit}
+	legacy := t.MeteoriteKind == model.MeteoriteKindFree
+	return meteoriteKeyView{t.Id, t.Name, kind, t.Status, t.CreatedTime, model.MeteoriteMaskKey(t.Key), t.MeteoriteContinue, t.RpmLimit, t.TpmLimit, legacy, t.MeteoritePoolOrder}
 }

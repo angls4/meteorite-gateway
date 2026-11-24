@@ -3,6 +3,8 @@ package setting
 import (
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
@@ -127,6 +129,28 @@ func RewardPoolsFor(modelName string, tierID int) []RewardPool {
 	for _, p := range rewardPools {
 		if containsString(p.Models, modelName) && containsInt(p.TierIDs, tierID) {
 			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// OrderPools applies a key's own list of pool ids ("3,1"): only the listed pools stay, in that
+// order. An empty list leaves every pool as it is.
+func OrderPools(pools []RewardPool, order string) []RewardPool {
+	if strings.TrimSpace(order) == "" {
+		return pools
+	}
+	var out []RewardPool
+	for _, part := range strings.Split(order, ",") {
+		id, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil {
+			continue
+		}
+		for _, p := range pools {
+			if p.ID == id {
+				out = append(out, p)
+				break
+			}
 		}
 	}
 	return out

@@ -228,6 +228,7 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteMe.POST("/free_key/rotate", middleware.CriticalRateLimit(), controller.MeteoriteMeRotate)
 			meteoriteMe.POST("/free_key/revoke", middleware.CriticalRateLimit(), controller.MeteoriteMeRevoke)
 			meteoriteMe.POST("/free_key/switch", controller.MeteoriteMeSwitch)
+			meteoriteMe.POST("/free_key/ack", controller.MeteoriteMeAck)
 			meteoriteMe.GET("/usage", controller.MeteoriteMeUsage)
 			meteoriteMe.GET("/data", controller.MeteoriteMeData)
 		}

@@ -17,6 +17,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 
 import {
+  useAckFreeKey,
   useClaimFreeKey,
   useFreeUsage,
   useMyRewards,
@@ -107,11 +108,14 @@ function TierCard(props: { me: MyRewards }) {
         <p className='text-sm'>{limitText(props.me.limits, t)}</p>
         {next ? (
           <p className='text-sm'>
-            {t('Top up ${{amount}} more to reach {{tier}}: {{tokens}} tokens a day.', {
-              amount: Math.max(0, next.min_topup_usd - total).toFixed(2),
-              tier: next.name,
-              tokens: tokens(next.daily_tokens),
-            })}
+            {t(
+              'Top up ${{amount}} more to reach {{tier}}: {{tokens}} tokens a day.',
+              {
+                amount: Math.max(0, next.min_topup_usd - total).toFixed(2),
+                tier: next.name,
+                tokens: tokens(next.daily_tokens),
+              }
+            )}
           </p>
         ) : (
           <p className='text-muted-foreground text-sm'>
@@ -129,7 +133,7 @@ function Secret(props: { secret: string; onDone: () => void }) {
     <Alert>
       <AlertDescription className='space-y-2'>
         <div>{t('Copy the key now. It is not shown again.')}</div>
-        <code className='block break-all rounded border p-2 font-mono text-xs'>
+        <code className='block rounded border p-2 font-mono text-xs break-all'>
           {props.secret}
         </code>
         <div className='flex gap-2'>
@@ -154,6 +158,33 @@ function Secret(props: { secret: string; onDone: () => void }) {
   )
 }
 
+// MigrationBanner is the one notice for the owner of a former free key (D-038).
+export function MigrationBanner() {
+  const { t } = useTranslation()
+  const me = useMyRewards()
+  const ack = useAckFreeKey()
+  if (!me.data?.free_key?.legacy) return null
+  return (
+    <Alert>
+      <AlertDescription className='flex items-center justify-between gap-3'>
+        <span>
+          {t(
+            "Your free key is now a regular key. It still uses free tokens first. You don't need to change anything."
+          )}
+        </span>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={ack.isPending}
+          onClick={() => ack.mutate(undefined)}
+        >
+          {t('Got it')}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function FreeKeyCard(props: { me: MyRewards }) {
   const { t } = useTranslation()
   const { free_key: key, email_verified: verified } = props.me
@@ -167,15 +198,14 @@ function FreeKeyCard(props: { me: MyRewards }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('Free key')}</CardTitle>
+        <CardTitle>{t('Default key')}</CardTitle>
         <CardDescription>
-          {t(
-            'A separate key that draws on your daily allowance and the pools, never on your balance.'
-          )}
+          {t('This key uses your free tokens first.')}
         </CardDescription>
       </CardHeader>
       <CardContent className='space-y-3'>
         {secret && <Secret secret={secret} onDone={() => setSecret(null)} />}
+        <MigrationBanner />
         {!key && !verified && (
           <Alert>
             <AlertDescription>
@@ -193,7 +223,7 @@ function FreeKeyCard(props: { me: MyRewards }) {
               })
             }
           >
-            {t('Claim free key')}
+            {t('Create default key')}
           </Button>
         )}
         {key && (
@@ -219,7 +249,12 @@ function FreeKeyCard(props: { me: MyRewards }) {
                   size='sm'
                   disabled={revoke.isPending}
                   onClick={() => {
-                    if (!window.confirm(t('Revoke the free key? It stops working at once.'))) return
+                    if (
+                      !window.confirm(
+                        t('Revoke the free key? It stops working at once.')
+                      )
+                    )
+                      return
                     revoke.mutate(undefined, { onError: fail })
                   }}
                 >
@@ -240,7 +275,9 @@ function FreeKeyCard(props: { me: MyRewards }) {
               />
             </label>
             <p className='text-muted-foreground text-xs'>
-              {t('Off by default. When on, tokens beyond the allowance are charged from your balance.')}
+              {t(
+                'Off by default. When on, tokens beyond the allowance are charged from your balance.'
+              )}
             </p>
           </>
         )}
@@ -324,7 +361,9 @@ function UsageCard() {
     <Card>
       <CardHeader>
         <CardTitle>{t('Free token use')}</CardTitle>
-        <CardDescription>{t('Your last 30 days, newest first.')}</CardDescription>
+        <CardDescription>
+          {t('Your last 30 days, newest first.')}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
@@ -345,7 +384,9 @@ function UsageCard() {
                   <td className='py-2 pr-4'>
                     {new Date(r.CreatedAt * 1000).toLocaleString()}
                   </td>
-                  <td className='py-2 text-right font-mono'>{tokens(r.Tokens)}</td>
+                  <td className='py-2 text-right font-mono'>
+                    {tokens(r.Tokens)}
+                  </td>
                 </tr>
               ))}
             </tbody>

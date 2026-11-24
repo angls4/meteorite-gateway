@@ -391,8 +391,8 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		return nil, types.NewError(fmt.Errorf("relayInfo is nil"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 	}
 
-	// meteorite: a free key draws on the daily allowance and a pool (R-027).
-	if c != nil && c.GetString("meteorite_token_kind") == "free" && !c.GetBool("meteorite_free_fallback") {
+	// meteorite: every key draws on the daily allowance and a pool first (D-003).
+	if c != nil && c.GetInt("token_id") > 0 && !c.GetBool("meteorite_free_fallback") {
 		return newMeteoriteFreeBillingSession(c, relayInfo, preConsumedQuota)
 	}
 

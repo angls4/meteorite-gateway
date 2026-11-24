@@ -84,7 +84,7 @@ func MeteoriteKeyLimitCheck(c *gin.Context) (ok bool, status int, retryAfter int
 	}
 	now := time.Now().Unix()
 	rpm, tpm := MeteoriteKeyLimits(c.GetInt("meteorite_rpm_limit"), c.GetInt("meteorite_tpm_limit"),
-		c.GetInt("id"), c.GetString("meteorite_token_kind") == model.MeteoriteKindFree, now)
+		c.GetInt("id"), true, now)
 	allowed, wait, which := decideKeyLimit(tokenId, rpm, tpm, now)
 	if allowed {
 		return true, 0, 0, ""

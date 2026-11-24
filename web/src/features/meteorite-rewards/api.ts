@@ -30,6 +30,8 @@ export type FreeKey = {
   continue: boolean
   rpm_limit?: number
   tpm_limit?: number
+  legacy?: boolean
+  pool_order?: string
 }
 
 export type MyRewards = {
@@ -120,5 +122,7 @@ export const useRotateFreeKey = () =>
   useKeyAction<{ secret: string }>('/api/meteorite/me/free_key/rotate')
 export const useRevokeFreeKey = () =>
   useKeyAction<{ revoked: boolean }>('/api/meteorite/me/free_key/revoke')
+export const useAckFreeKey = () =>
+  useKeyAction<{ ack: boolean }>('/api/meteorite/me/free_key/ack')
 export const useSwitchFreeKey = () =>
   useKeyAction<{ continue: boolean }>('/api/meteorite/me/free_key/switch')

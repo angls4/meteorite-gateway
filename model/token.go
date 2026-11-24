@@ -35,6 +35,8 @@ type Token struct {
 	// meteorite: a free key draws on the daily allowance and the pools, a regular key on the balance (R-027, R-039).
 	MeteoriteKind     string `json:"meteorite_kind" gorm:"type:varchar(8);default:''"`
 	MeteoriteContinue bool   `json:"meteorite_continue" gorm:"default:false"`
+	// meteorite: ids of the pools this key may draw on, in the order tried (D-003); empty means every pool of the tier
+	MeteoritePoolOrder string `json:"meteorite_pool_order" gorm:"type:varchar(255);default:''"`
 	// meteorite: limits per minute set by the admin for this key; 0 means the default of the tier (R-040)
 	RpmLimit       int    `json:"rpm_limit" gorm:"default:0"`
 	TpmLimit       int    `json:"tpm_limit" gorm:"default:0"`
@@ -328,7 +330,7 @@ func (token *Token) Update() (err error) {
 	}
 	return DB.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota",
 		"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
-		"allow_user_quota_query").Updates(token).Error
+		"allow_user_quota_query", "meteorite_continue", "meteorite_pool_order").Updates(token).Error
 }
 
 func (token *Token) SelectUpdate() (err error) {
@@ -452,8 +454,7 @@ func decreaseTokenQuota(id int, quota int) (err error) {
 // CountUserTokens returns total number of tokens for the given user, used for pagination
 func CountUserTokens(userId int) (int64, error) {
 	var total int64
-	// meteorite: the free key is not counted in the limit on regular keys (R-039).
-	err := DB.Model(&Token{}).Where("user_id = ? AND meteorite_kind <> ?", userId, "free").Count(&total).Error
+	err := DB.Model(&Token{}).Where("user_id = ?", userId).Count(&total).Error
 	return total, err
 }
 

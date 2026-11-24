@@ -86,9 +86,11 @@ func newMeteoriteFreeBillingSession(c *gin.Context, relayInfo *relaycommon.Relay
 	if ok {
 		pools = setting.RewardPoolsFor(relayInfo.GetBillingModelName(), tier.ID)
 	}
+	pools = setting.OrderPools(pools, c.GetString("meteorite_pool_order"))
 	if len(pools) == 0 {
-		return nil, types.NewErrorWithStatusCode(errors.New("This model is not available with a free key."),
-			types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		// No free tokens apply to this model for this key: it is billed from the balance.
+		c.Set("meteorite_free_fallback", true)
+		return NewBillingSession(c, relayInfo, preConsumedQuota)
 	}
 	est := int64(max(1, relayInfo.GetEstimatePromptTokens()))
 	res, exhausted, err := model.MeteoriteFreeReserve(relayInfo.UserId, tier.DailyTokens, pools, est, now)

@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -16,7 +17,7 @@ import (
 // session of the user, so a user reads and changes only their own data; the free key is the only
 // key they manage here, regular keys stay on the gateway's own token page.
 
-const meteoriteFreeKeyName = "free key"
+const meteoriteFreeKeyName = "default"
 
 func meteoriteFreeKeyView(userId int) (any, error) {
 	token, err := model.MeteoriteFreeToken(userId)
@@ -66,7 +67,14 @@ func MeteoriteMeClaim(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "verify your email first"})
 		return
 	}
-	token, secret, err := model.MeteoriteCreateKey(userId, meteoriteFreeKeyName, model.MeteoriteKindFree,
+	if existing, err := model.MeteoriteFreeToken(userId); err != nil {
+		common.ApiError(c, err)
+		return
+	} else if existing != nil {
+		common.ApiSuccess(c, gin.H{"key": meteoriteKeyOf(existing), "secret": nil})
+		return
+	}
+	token, secret, err := model.MeteoriteCreateKey(userId, meteoriteFreeKeyName, "",
 		operation_setting.GetMaxUserTokens())
 	if err != nil {
 		common.ApiError(c, err)
@@ -79,7 +87,16 @@ func MeteoriteMeClaim(c *gin.Context) {
 	common.ApiSuccess(c, reply)
 }
 
+// meteoriteOwnFreeKey is the key named by ?id=, else the user's first key.
 func meteoriteOwnFreeKey(c *gin.Context) (*model.Token, bool) {
+	if id, _ := strconv.Atoi(c.Query("id")); id > 0 {
+		token, err := model.GetTokenByIds(id, c.GetInt("id"))
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "no such key"})
+			return nil, false
+		}
+		return token, true
+	}
 	token, err := model.MeteoriteFreeToken(c.GetInt("id"))
 	if err != nil {
 		common.ApiError(c, err)
@@ -243,4 +260,17 @@ func MeteoriteSetKeyLimits(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"token_id": req.TokenId})
+}
+
+// MeteoriteMeAck hides the banner that tells the owner of a former free key nothing changes (D-038).
+func MeteoriteMeAck(c *gin.Context) {
+	token, ok := meteoriteOwnFreeKey(c)
+	if !ok {
+		return
+	}
+	if err := model.MeteoriteAckMigration(token.UserId, token.Id); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"ack": true})
 }

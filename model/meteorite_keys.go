@@ -2,9 +2,11 @@ package model
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting"
 	"gorm.io/gorm"
 )
 
@@ -22,9 +24,11 @@ func MeteoriteUserTokens(userId int) ([]*Token, error) {
 	return tokens, err
 }
 
+// MeteoriteFreeToken is the user's first key, the one the rewards page manages (D-003: every key
+// spends free tokens first, so there is no separate free key any more).
 func MeteoriteFreeToken(userId int) (*Token, error) {
 	var token Token
-	err := DB.Where("user_id = ? AND meteorite_kind = ?", userId, MeteoriteKindFree).First(&token).Error
+	err := DB.Where("user_id = ?", userId).Order("id").First(&token).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -34,11 +38,7 @@ func MeteoriteFreeToken(userId int) (*Token, error) {
 // MeteoriteCreateKey makes an unlimited key. maxRegular is the limit on regular keys; the free
 // key is never counted in it.
 func MeteoriteCreateKey(userId int, name, kind string, maxRegular int) (*Token, string, error) {
-	if kind == MeteoriteKindFree {
-		if existing, err := MeteoriteFreeToken(userId); err != nil || existing != nil {
-			return existing, "", err
-		}
-	} else if count, err := CountUserTokens(userId); err != nil {
+	if count, err := CountUserTokens(userId); err != nil {
 		return nil, "", err
 	} else if int(count) >= maxRegular {
 		return nil, "", ErrMeteoriteKeyLimit
@@ -47,10 +47,7 @@ func MeteoriteCreateKey(userId int, name, kind string, maxRegular int) (*Token, 
 	if err != nil {
 		return nil, "", err
 	}
-	stored := ""
-	if kind == MeteoriteKindFree {
-		stored = MeteoriteKindFree
-	}
+	stored := kind
 	token := &Token{
 		UserId:              userId,
 		Name:                name,
@@ -113,9 +110,6 @@ func MeteoriteSetContinue(userId, id int, on bool) error {
 	if err != nil {
 		return err
 	}
-	if token.MeteoriteKind != MeteoriteKindFree {
-		return errors.New("only a free key has this switch")
-	}
 	if cacheErr := invalidateTokenCacheForMutation(token.Key); cacheErr != nil {
 		common.SysLog(common.LogText("failed to invalidate token cache before the switch: %s", cacheErr.Error()))
 	}
@@ -129,4 +123,35 @@ func MeteoriteMaskKey(key string) string {
 		return strings.Repeat("*", len(key))
 	}
 	return key[:5] + strings.Repeat("*", 8) + key[len(key)-4:]
+}
+
+// MeteoriteCleanPoolOrder keeps the ids of pools that exist, once each, in the order given.
+func MeteoriteCleanPoolOrder(raw string) string {
+	seen := map[int]bool{}
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		id, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || seen[id] {
+			continue
+		}
+		if _, ok := setting.RewardPoolByID(id); !ok {
+			continue
+		}
+		seen[id] = true
+		out = append(out, strconv.Itoa(id))
+	}
+	return strings.Join(out, ",")
+}
+
+// MeteoriteAckMigration clears the marker of a key that was a free key, once its owner has seen
+// the banner (D-038).
+func MeteoriteAckMigration(userId, id int) error {
+	token, err := GetTokenByIds(id, userId)
+	if err != nil {
+		return err
+	}
+	if cacheErr := invalidateTokenCacheForMutation(token.Key); cacheErr != nil {
+		common.SysLog(common.LogText("failed to invalidate token cache before the banner: %s", cacheErr.Error()))
+	}
+	return DB.Model(token).Select("meteorite_kind").Updates(map[string]any{"meteorite_kind": ""}).Error
 }
