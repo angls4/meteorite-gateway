@@ -1,13 +1,15 @@
 package service
 
 import (
+	"fmt"
 	"net/http"
-	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -88,7 +90,38 @@ func MeteoriteKeyLimitCheck(c *gin.Context) (ok bool, status int, retryAfter int
 		return true, 0, 0, ""
 	}
 	return false, http.StatusTooManyRequests, wait,
-		"This API key reached its limit of " + which + " per minute. Try again in " + strconv.Itoa(wait) + " seconds."
+		meteoriteRateMessage(c.GetHeader("Accept-Language"), c.GetInt("id"), which, rpm, tpm, c.GetInt("meteorite_rpm_limit") != 0 || c.GetInt("meteorite_tpm_limit") != 0, now)
+}
+
+// meteoriteRateMessage is the text of the 429 (R-038, spec section 12): the limit, whose it is and the
+// way to a higher one. A limit set on the key itself says so instead of naming a tier.
+func meteoriteRateMessage(acceptLanguage string, userId int, which string, rpm, tpm int, keyOwn bool, now int64) string {
+	indonesian := strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "id")
+	limit, unitEn, unitId := rpm, "requests", "request"
+	if which == "tokens" {
+		limit, unitEn, unitId = tpm, "tokens", "token"
+	}
+	url := strings.TrimRight(system_setting.ServerAddress, "/") + "/topup"
+	owner := ""
+	if keyOwn {
+		if indonesian {
+			return fmt.Sprintf("Batas %d %s per menit untuk kunci ini. Coba lagi dalam beberapa detik.", limit, unitId)
+		}
+		return fmt.Sprintf("Limit of %d %s a minute for this key. Try again in a few seconds.", limit, unitEn)
+	}
+	if tier, ok, err := model.MeteoriteTierOf(userId, now); err == nil && ok {
+		owner = tier.Name
+	}
+	if indonesian {
+		if owner != "" {
+			return fmt.Sprintf("Batas %d %s per menit untuk tier %s. Top-up untuk naik tier: %s", limit, unitId, owner, url)
+		}
+		return fmt.Sprintf("Batas %d %s per menit. Top-up untuk naik tier: %s", limit, unitId, url)
+	}
+	if owner != "" {
+		return fmt.Sprintf("Limit of %d %s a minute for the %s tier. Top up to move up a tier: %s", limit, unitEn, owner, url)
+	}
+	return fmt.Sprintf("Limit of %d %s a minute. Top up to move up a tier: %s", limit, unitEn, url)
 }
 
 // MeteoriteKeyAddTokens adds the billed tokens of a settled request to the key's current minute.

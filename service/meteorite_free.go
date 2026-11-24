@@ -42,6 +42,34 @@ func meteoriteTopupURL() string {
 	return strings.TrimRight(system_setting.ServerAddress, "/") + "/topup"
 }
 
+// meteoriteWIB is the time zone shown in the refusal until an account has its own (spec section 6).
+var meteoriteWIB = time.FixedZone("WIB", 7*3600)
+
+// meteoriteOutOfFreeMessage is the text of the 402 for a key with continue off (R-004, R-003):
+// what ran out, the local reset time, and the two ways to keep going with the dashboard link.
+func meteoriteOutOfFreeMessage(acceptLanguage, modelName, exhausted string, now int64) string {
+	indonesian := strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "id")
+	var reset time.Time
+	if exhausted == model.MeteoriteExhaustedPool {
+		reset = time.Unix(model.MeteoriteNextWeekStart(now), 0).In(meteoriteWIB)
+	} else {
+		reset = time.Unix(model.MeteoriteNextDayStart(now), 0).In(meteoriteWIB)
+	}
+	url := strings.TrimRight(system_setting.ServerAddress, "/") + "/keys"
+	if indonesian {
+		if exhausted == model.MeteoriteExhaustedPool {
+			when := reset.Format("Senin 15:04") + " (WIB)"
+			return fmt.Sprintf("Pool gratis untuk %s habis sampai %s. Supaya bisa lanjut, top-up mulai USD 2 lewat QRIS atau USD 1 lewat kripto, atau nyalakan \"lanjut pakai saldo\" untuk kunci ini: %s", modelName, when, url)
+		}
+		return fmt.Sprintf("Token gratis hari ini sudah habis. Reset pukul %s (WIB). Supaya bisa lanjut, top-up mulai USD 2 lewat QRIS atau USD 1 lewat kripto, atau nyalakan \"lanjut pakai saldo\" untuk kunci ini: %s", reset.Format("15:04"), url)
+	}
+	if exhausted == model.MeteoriteExhaustedPool {
+		when := reset.Format("Monday 15:04") + " (WIB)"
+		return fmt.Sprintf("The free pool for %s is used up until %s. To keep going, top up from USD 2 by QRIS or USD 1 by crypto, or turn on \"continue from balance\" for this key: %s", modelName, when, url)
+	}
+	return fmt.Sprintf("Free tokens for today are used up. They reset at %s (WIB). To keep going, top up from USD 2 by QRIS or USD 1 by crypto, or turn on \"continue from balance\" for this key: %s", reset.Format("15:04"), url)
+}
+
 func meteoriteFreeRefusal(status int, message string) *types.NewAPIError {
 	return types.NewErrorWithStatusCode(errors.New(message), types.ErrorCodeInsufficientUserQuota, status,
 		types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
@@ -73,11 +101,8 @@ func newMeteoriteFreeBillingSession(c *gin.Context, relayInfo *relaycommon.Relay
 			c.Set("meteorite_free_fallback", true)
 			return NewBillingSession(c, relayInfo, preConsumedQuota)
 		}
-		reason := "Your daily free allowance is used up."
-		if exhausted == model.MeteoriteExhaustedPool {
-			reason = "The free pool is used up until the weekly refill."
-		}
-		return nil, meteoriteFreeRefusal(http.StatusForbidden, fmt.Sprintf("%s Top up your balance to keep going: %s", reason, meteoriteTopupURL()))
+		return nil, meteoriteFreeRefusal(http.StatusPaymentRequired,
+			meteoriteOutOfFreeMessage(c.GetHeader("Accept-Language"), relayInfo.GetBillingModelName(), exhausted, now))
 	}
 	session := &BillingSession{
 		relayInfo: relayInfo,

@@ -53,6 +53,14 @@ func MeteoriteWeekKey(now int64) int64 {
 	return (now - meteoritePoolWeekOffset) / (7 * 86400)
 }
 
+// MeteoriteNextDayStart is the Unix time at which the allowance counter starts over (00:00 UTC).
+func MeteoriteNextDayStart(now int64) int64 { return (MeteoriteDayKey(now) + 1) * 86400 }
+
+// MeteoriteNextWeekStart is the Unix time at which the pool counters start over (Monday 00:01 UTC).
+func MeteoriteNextWeekStart(now int64) int64 {
+	return (MeteoriteWeekKey(now)+1)*7*86400 + meteoritePoolWeekOffset
+}
+
 // Which counter ran out.
 const (
 	MeteoriteExhaustedAllowance = "allowance"

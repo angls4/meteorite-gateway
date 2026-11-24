@@ -34,14 +34,14 @@ type RewardPool struct {
 var (
 	// the four tiers a new gateway starts with (R-034); the admin can change every number
 	rewardTiers = []RewardTier{
-		{ID: 1, Name: "T0", MinTopupUSD: 0, DailyTokens: 30000},
-		{ID: 2, Name: "T1", MinTopupUSD: 5, DailyTokens: 150000},
-		{ID: 3, Name: "T2", MinTopupUSD: 25, DailyTokens: 600000},
-		{ID: 4, Name: "T3", MinTopupUSD: 100, DailyTokens: 2000000},
+		{ID: 1, Name: "Sampler", MinTopupUSD: 0, DailyTokens: 30000},
+		{ID: 2, Name: "Enjoyer", MinTopupUSD: 5, DailyTokens: 150000},
+		{ID: 3, Name: "Consumer", MinTopupUSD: 25, DailyTokens: 600000},
+		{ID: 4, Name: "Devourer", MinTopupUSD: 100, DailyTokens: 2000000},
 	}
 	rewardPools   []RewardPool
 	rewardsMutex  sync.RWMutex
-	rewardTiersJS = `[{"id":1,"name":"T0","min_topup_usd":0,"daily_tokens":30000},{"id":2,"name":"T1","min_topup_usd":5,"daily_tokens":150000},{"id":3,"name":"T2","min_topup_usd":25,"daily_tokens":600000},{"id":4,"name":"T3","min_topup_usd":100,"daily_tokens":2000000}]`
+	rewardTiersJS = `[{"id":1,"name":"Sampler","min_topup_usd":0,"daily_tokens":30000},{"id":2,"name":"Enjoyer","min_topup_usd":5,"daily_tokens":150000},{"id":3,"name":"Consumer","min_topup_usd":25,"daily_tokens":600000},{"id":4,"name":"Devourer","min_topup_usd":100,"daily_tokens":2000000}]`
 	rewardPoolsJS = "[]"
 )
 
