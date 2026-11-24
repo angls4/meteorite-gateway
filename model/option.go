@@ -154,7 +154,12 @@ func InitOptionMap() {
 	common.OptionMap["ModelRequestRateLimitSuccessCount"] = strconv.Itoa(setting.ModelRequestRateLimitSuccessCount)
 	common.OptionMap["ModelRequestRateLimitGroup"] = setting.ModelRequestRateLimitGroup2JSONString()
 	common.OptionMap["ModelRatio"] = ratio_setting.ModelRatio2JSONString()
-	common.OptionMap["MeteoritePricePercent"] = setting.MeteoritePricePercent2JSONString() // meteorite: percentage of the official price per model (R-013)
+	common.OptionMap["MeteoriteAdjustment"] = setting.MeteoriteAdjustment2JSONString()          // meteorite: signed percentage on the default price per model (D-072)
+	common.OptionMap["MeteoriteRewardTiers"] = setting.MeteoriteRewardTiers2JSONString()        // meteorite: tiers of free tokens (D-083)
+	common.OptionMap["MeteoriteRewardPools"] = setting.MeteoriteRewardPools2JSONString()        // meteorite: pools of free tokens (D-075)
+	common.OptionMap["MeteoriteFreeKeyRate"] = strconv.Itoa(setting.MeteoriteFreeKeyRate())     // meteorite: requests per minute of a free key (R-039)
+	common.OptionMap["MeteoriteSignupsPerDay"] = strconv.Itoa(setting.MeteoriteSignupsPerDay()) // meteorite: sign-ups per source address per day (R-029)
+	common.OptionMap["MeteoriteSourcePrice"] = ratio_setting.SourcePrice2JSONString()           // meteorite: source price per model from the price sync (D-072)
 	common.OptionMap["ModelPrice"] = ratio_setting.ModelPrice2JSONString()
 	common.OptionMap["CacheRatio"] = ratio_setting.CacheRatio2JSONString()
 	common.OptionMap["CreateCacheRatio"] = ratio_setting.CreateCacheRatio2JSONString()
@@ -669,8 +674,18 @@ func updateOptionMap(key string, value string) (err error) {
 		common.DataExportDefaultTime = value
 	case "ModelRatio":
 		err = ratio_setting.UpdateModelRatioByJSONString(value)
-	case "MeteoritePricePercent": // meteorite: see setting/meteorite_price.go
-		err = setting.UpdateMeteoritePricePercentByJSONString(value)
+	case "MeteoriteAdjustment": // meteorite: see setting/meteorite_adjust.go
+		err = setting.UpdateMeteoriteAdjustmentByJSONString(value)
+	case "MeteoriteRewardTiers": // meteorite: see setting/meteorite_rewards.go
+		err = setting.UpdateMeteoriteRewardTiersByJSONString(value)
+	case "MeteoriteRewardPools":
+		err = setting.UpdateMeteoriteRewardPoolsByJSONString(value)
+	case "MeteoriteFreeKeyRate":
+		err = setting.UpdateMeteoriteFreeKeyRate(value)
+	case "MeteoriteSignupsPerDay":
+		err = setting.UpdateMeteoriteSignupsPerDay(value)
+	case "MeteoriteSourcePrice": // meteorite: see setting/ratio_setting/meteorite_source.go
+		err = ratio_setting.UpdateSourcePriceByJSONString(value)
 	case "GroupRatio":
 		err = ratio_setting.UpdateGroupRatioByJSONString(value)
 	case "GroupGroupRatio":

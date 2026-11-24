@@ -109,7 +109,7 @@ For commercial licensing, please contact support@quantumnous.com
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.692 0.141 243.716);
+  --primary: oklch(0.5 0.16 252); /* meteorite: dark enough for 4.5:1 with white text (R-032) */
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.95 0 0);
   --secondary-foreground: oklch(0.42 0.16 250);
@@ -140,7 +140,7 @@ For commercial licensing, please contact support@quantumnous.com
   --overview-accent-3: oklch(0.7 0.12 280);
   --sidebar: color-mix(in oklch, var(--foreground) 0.5%, var(--background));
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.64 0.197 253.892);
+  --sidebar-primary: oklch(0.5 0.16 252);
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: color-mix(in oklch, var(--primary) 12%, var(--background));
   --sidebar-accent-foreground: oklch(0.579 0.196 255.909);

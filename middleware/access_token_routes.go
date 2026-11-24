@@ -215,6 +215,20 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	// router/authz-router.go
 	"GET /api/authz/catalog": accessTokenScopeRule("user:read"),
 
+	// meteorite: rewards, free key and top-up records (D-088). A scoped access token never touches
+	// them; they need the signed-in session.
+	"GET /api/meteorite/me":                  accessTokenSessionRule,
+	"GET /api/meteorite/me/data":             accessTokenSessionRule,
+	"GET /api/meteorite/me/usage":            accessTokenSessionRule,
+	"POST /api/meteorite/me/free_key":        accessTokenSessionRule,
+	"POST /api/meteorite/me/free_key/revoke": accessTokenSessionRule,
+	"POST /api/meteorite/me/free_key/rotate": accessTokenSessionRule,
+	"POST /api/meteorite/me/free_key/switch": accessTokenSessionRule,
+	"GET /api/meteorite/rewards":             accessTokenSessionRule,
+	"GET /api/meteorite/user_data":           accessTokenSessionRule,
+	"POST /api/meteorite/topup":              accessTokenSessionRule,
+	"GET /api/option/meteorite_prices":       accessTokenSessionRule,
+
 	// router/api-router.go: /api/token
 	"GET /api/token/":            accessTokenScopeRule("api_key:read"),
 	"GET /api/token/search":      accessTokenScopeRule("api_key:read"),

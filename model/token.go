@@ -31,9 +31,12 @@ type Token struct {
 	AutoGroups         string         `json:"-" gorm:"type:text"`
 	DeletedAt          gorm.DeletedAt `gorm:"index"`
 	// 允许用此令牌查询所属用户的额度；新建令牌默认开启，已有令牌升级后保持关闭
-	AllowUserQuotaQuery bool   `json:"allow_user_quota_query"`
-	CacheExpiresAt      int64  `json:"-" gorm:"-"`
-	CacheMAC            string `json:"-" gorm:"-"`
+	AllowUserQuotaQuery bool `json:"allow_user_quota_query"`
+	// meteorite: a free key draws on the daily allowance and the pools, a regular key on the balance (R-027, R-039).
+	MeteoriteKind     string `json:"meteorite_kind" gorm:"type:varchar(8);default:''"`
+	MeteoriteContinue bool   `json:"meteorite_continue" gorm:"default:false"`
+	CacheExpiresAt    int64  `json:"-" gorm:"-"`
+	CacheMAC          string `json:"-" gorm:"-"`
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
@@ -446,7 +449,8 @@ func decreaseTokenQuota(id int, quota int) (err error) {
 // CountUserTokens returns total number of tokens for the given user, used for pagination
 func CountUserTokens(userId int) (int64, error) {
 	var total int64
-	err := DB.Model(&Token{}).Where("user_id = ?", userId).Count(&total).Error
+	// meteorite: the free key is not counted in the limit on regular keys (R-039).
+	err := DB.Model(&Token{}).Where("user_id = ? AND meteorite_kind <> ?", userId, "free").Count(&total).Error
 	return total, err
 }
 

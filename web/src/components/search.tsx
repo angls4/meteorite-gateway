@@ -42,7 +42,6 @@ export function Search({ className = '', placeholder }: SearchProps) {
         className
       )}
       onClick={() => setOpen(true)}
-      aria-label={resolvedPlaceholder}
     >
       <SearchIcon
         aria-hidden='true'

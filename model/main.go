@@ -343,6 +343,11 @@ func migrateDB() error {
 	}
 
 	err := DB.AutoMigrate(
+		&MeteoriteTopup{},
+		&MeteoriteSignup{},
+		&MeteoriteAllowance{},
+		&MeteoritePoolCounter{},
+		&MeteoriteFreeUsage{},
 		&Channel{},
 		&Token{},
 		&User{},

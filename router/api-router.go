@@ -209,6 +209,29 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/subscription/epay/notify", controller.SubscriptionEpayNotify)
 		apiRouter.GET("/subscription/epay/return", controller.SubscriptionEpayReturn)
 		apiRouter.POST("/subscription/epay/return", anonymousRequestBodyLimit, controller.SubscriptionEpayReturn)
+		// meteorite: admin API of the verification backend for free tokens (D-081)
+		meteoriteRoute := apiRouter.Group("/meteorite")
+		meteoriteRoute.Use(middleware.RootAuth())
+		{
+			meteoriteRoute.POST("/topup", controller.MeteoriteRecordTopup)
+			meteoriteRoute.GET("/rewards", controller.MeteoriteUserRewards)
+			meteoriteRoute.GET("/user_data", controller.MeteoriteUserData)
+		}
+		// meteorite: rewards of the signed-in user, on the gateway session (STAGE2-19, D-088)
+		meteoriteMe := apiRouter.Group("/meteorite/me")
+		meteoriteMe.Use(middleware.UserAuth(), middleware.DisableCache())
+		{
+			meteoriteMe.GET("", controller.MeteoriteMe)
+			meteoriteMe.POST("/free_key", middleware.CriticalRateLimit(), controller.MeteoriteMeClaim)
+			meteoriteMe.POST("/free_key/rotate", middleware.CriticalRateLimit(), controller.MeteoriteMeRotate)
+			meteoriteMe.POST("/free_key/revoke", middleware.CriticalRateLimit(), controller.MeteoriteMeRevoke)
+			meteoriteMe.POST("/free_key/switch", controller.MeteoriteMeSwitch)
+			meteoriteMe.GET("/usage", controller.MeteoriteMeUsage)
+			meteoriteMe.GET("/data", controller.MeteoriteMeData)
+		}
+		// meteorite: public pool levels with no personal data (STAGE2-20)
+		apiRouter.GET("/meteorite/public/pools", controller.MeteoritePublicPools)
+
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())
 		{
@@ -225,6 +248,7 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.POST("/payment_compliance", controller.ConfirmPaymentCompliance)
 			optionRoute.GET("/channel_affinity_cache", controller.GetChannelAffinityCacheStats)
 			optionRoute.DELETE("/channel_affinity_cache", controller.ClearChannelAffinityCache)
+			optionRoute.GET("/meteorite_prices", controller.GetMeteoritePrices)
 			optionRoute.POST("/rest_model_ratio", controller.ResetModelRatio)
 			optionRoute.GET("/waffo-pancake/catalog", controller.ListWaffoPancakeCatalog)
 			optionRoute.POST("/waffo-pancake/pair", controller.CreateWaffoPancakePair)

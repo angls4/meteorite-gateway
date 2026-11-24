@@ -405,6 +405,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	if deduction != nil {
 		extraContent = append(extraContent, deduction)
 	}
+	if billingUsage != nil {
+		relayInfo.MeteoriteBilledTokens = billingUsage.PromptTokens + billingUsage.CompletionTokens
+	}
 	if usage == nil {
 		extraContent = append(extraContent, common.NewMessage("Upstream returned no usage"))
 	}

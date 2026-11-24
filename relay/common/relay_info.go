@@ -96,6 +96,7 @@ type RelayInfo struct {
 	IsStream               bool
 	IsGeminiBatchEmbedding bool
 	IsPlayground           bool
+	MeteoriteBilledTokens  int // meteorite: input after the injection reduction plus output, set when a text request settles (R-028)
 	UsePrice               bool
 	RelayMode              int
 	OriginModelName        string

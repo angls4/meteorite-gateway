@@ -1,0 +1,18 @@
+{
+	// meteorite: the gateway interface served from Cloudflare (STAGE2-22, D-088). The static build
+	// in dist/ is served at the edge; /api goes to the gateway and /topup and /account to the
+	// verification backend, so the gateway session cookie stays first-party.
+	"name": "meteorite-app",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*", "/topup", "/topup/*", "/account", "/account/*"]
+	},
+	"vars": {
+		"GATEWAY_ORIGIN": "https://api.meteorite.run",
+		"BACKEND_ORIGIN": "https://admin.meteorite.run"
+	}
+}

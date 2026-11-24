@@ -232,6 +232,14 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "Password registration has been disabled by administrator, please use third-party account verification")
 		return
 	}
+	// meteorite: at most three sign-ups per source address per day (R-029)
+	if allowed, err := model.MeteoriteSignupAllowed(c.ClientIP()); err != nil {
+		common.ApiError(c, err)
+		return
+	} else if !allowed {
+		c.JSON(http.StatusTooManyRequests, gin.H{"success": false, "message": "Too many sign-ups from this address today, try again tomorrow"})
+		return
+	}
 	var user model.User
 	err := common.DecodeJson(c.Request.Body, &user)
 	if err != nil {
@@ -299,6 +307,9 @@ func Register(c *gin.Context) {
 		}
 		common.ApiError(c, err)
 		return
+	}
+	if err := model.MeteoriteRecordSignup(c.ClientIP()); err != nil {
+		common.SysLog(common.LogText("failed to record the sign-up address: %s", err.Error()))
 	}
 
 	// 获取插入后的用户ID
@@ -567,10 +578,11 @@ func generateDefaultSidebarConfig(userRole int) string {
 	defaultConfig := map[string]any{}
 
 	// 聊天区域 - 所有用户都可以访问
+	// meteorite: the playground stays, the chat sessions and async task logs are off (D-070)
 	defaultConfig["chat"] = map[string]any{
 		"enabled":    true,
 		"playground": true,
-		"chat":       true,
+		"chat":       false,
 	}
 
 	// 控制台区域 - 所有用户都可以访问
@@ -579,8 +591,8 @@ func generateDefaultSidebarConfig(userRole int) string {
 		"detail":     true,
 		"token":      true,
 		"log":        true,
-		"midjourney": true,
-		"task":       true,
+		"midjourney": false,
+		"task":       false,
 	}
 
 	// 个人中心区域 - 所有用户都可以访问

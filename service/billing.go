@@ -15,6 +15,7 @@ import (
 const (
 	BillingSourceWallet       = "wallet"
 	BillingSourceSubscription = "subscription"
+	BillingSourceFree         = "free" // meteorite: R-027
 )
 
 // PreConsumeBilling 根据用户计费偏好创建 BillingSession 并执行预扣费。
@@ -85,12 +86,15 @@ func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuo
 			))
 		}
 
+		if err := meteoriteSettleFree(relayInfo, actualQuota); err != nil {
+			logger.LogError(ctx, common.LogText("error settling free tokens: %s", err.Error()))
+		}
 		if err := relayInfo.Billing.Settle(actualQuota); err != nil {
 			return err
 		}
 
 		// 发送额度通知（订阅计费使用订阅剩余额度）
-		if actualQuota != 0 {
+		if actualQuota != 0 && relayInfo.BillingSource != BillingSourceFree {
 			if relayInfo.BillingSource == BillingSourceSubscription {
 				checkAndSendSubscriptionQuotaNotify(relayInfo)
 			} else {

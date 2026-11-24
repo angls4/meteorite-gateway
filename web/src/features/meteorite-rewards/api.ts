@@ -1,0 +1,119 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { api } from '@/lib/api'
+
+export type PoolShapeName = 'sphere' | 'field' | 'hole'
+
+export type RewardTier = {
+  id: number
+  name: string
+  min_topup_usd: number
+  daily_tokens: number
+}
+
+export type RewardPool = {
+  id: number
+  name: string
+  shape: PoolShapeName
+  size_tokens: number
+  models: string[]
+  tier_ids: number[]
+}
+
+export type FreeKey = {
+  id: number
+  name: string
+  status: number
+  masked: string
+  continue: boolean
+}
+
+export type MyRewards = {
+  email_verified: boolean
+  balance_usd: number
+  topup_total_usd: number
+  tier: {
+    id: number
+    name: string
+    min_topup_usd: number
+    daily_tokens: number
+    used_today: number
+  } | null
+  next_tier: {
+    name: string
+    min_topup_usd: number
+    daily_tokens: number
+  } | null
+  pools: {
+    id: number
+    name: string
+    shape: PoolShapeName
+    size_tokens: number
+    used_tokens: number
+    models: string[] | null
+  }[]
+  free_key: FreeKey | null
+}
+
+export type FreeUsageRow = {
+  Id: number
+  PoolId: number
+  Tokens: number
+  CreatedAt: number
+}
+
+type Reply<T> = { success: boolean; message?: string; data: T }
+
+const ME_KEY = ['meteorite-me']
+
+async function call<T>(
+  method: 'get' | 'post',
+  url: string,
+  body?: unknown
+): Promise<T> {
+  const res =
+    method === 'get'
+      ? await api.get<Reply<T>>(url)
+      : await api.post<Reply<T>>(url, body ?? {})
+  if (!res.data.success) throw new Error(res.data.message ?? 'Request failed')
+  return res.data.data
+}
+
+export function useMyRewards() {
+  return useQuery({
+    queryKey: ME_KEY,
+    queryFn: () => call<MyRewards>('get', '/api/meteorite/me'),
+    refetchOnWindowFocus: false,
+  })
+}
+
+export function useFreeUsage() {
+  return useQuery({
+    queryKey: ['meteorite-free-usage'],
+    queryFn: async () =>
+      (await call<FreeUsageRow[] | null>('get', '/api/meteorite/me/usage')) ??
+      [],
+    refetchOnWindowFocus: false,
+  })
+}
+
+function useKeyAction<T>(path: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body?: unknown) => call<T>('post', path, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ME_KEY })
+    },
+  })
+}
+
+export const useClaimFreeKey = () =>
+  useKeyAction<{ key: FreeKey; secret: string | null }>(
+    '/api/meteorite/me/free_key'
+  )
+export const useRotateFreeKey = () =>
+  useKeyAction<{ secret: string }>('/api/meteorite/me/free_key/rotate')
+export const useRevokeFreeKey = () =>
+  useKeyAction<{ revoked: boolean }>('/api/meteorite/me/free_key/revoke')
+export const useSwitchFreeKey = () =>
+  useKeyAction<{ continue: boolean }>('/api/meteorite/me/free_key/switch')

@@ -26,6 +26,5 @@ For commercial licensing, please contact support@quantumnous.com
 export const NOTIFICATION_METHODS = [
   { value: 'email' as const, label: 'Email' },
   { value: 'webhook' as const, label: 'Webhook' },
-  { value: 'bark' as const, label: 'Bark' },
-  { value: 'gotify' as const, label: 'Gotify' },
+  // meteorite: Bark and Gotify are left out; they name other products (D-070).
 ] as const

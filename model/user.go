@@ -226,10 +226,11 @@ func generateDefaultSidebarConfigForRole(userRole int) string {
 	defaultConfig := map[string]any{}
 
 	// 聊天区域 - 所有用户都可以访问
+	// meteorite: the playground stays, the chat sessions and async task logs are off (D-070)
 	defaultConfig["chat"] = map[string]any{
 		"enabled":    true,
 		"playground": true,
-		"chat":       true,
+		"chat":       false,
 	}
 
 	// 控制台区域 - 所有用户都可以访问
@@ -238,8 +239,8 @@ func generateDefaultSidebarConfigForRole(userRole int) string {
 		"detail":     true,
 		"token":      true,
 		"log":        true,
-		"midjourney": true,
-		"task":       true,
+		"midjourney": false,
+		"task":       false,
 	}
 
 	// 个人中心区域 - 所有用户都可以访问
@@ -980,6 +981,9 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 		if err != nil {
 			return err
 		}
+		if err := meteoriteDeleteUserData(tx, user.Id); err != nil { // meteorite: R-033
+			return err
+		}
 		return tx.Delete(user).Error
 	}); err != nil {
 		return 0, err
@@ -1016,6 +1020,9 @@ func (user *User) HardDelete() (int64, error) {
 			}
 		}
 		if err := deleteUserAuthenticationData(tx, user.Id); err != nil {
+			return err
+		}
+		if err := meteoriteDeleteUserData(tx, user.Id); err != nil { // meteorite: R-033
 			return err
 		}
 		return tx.Unscoped().Delete(user).Error

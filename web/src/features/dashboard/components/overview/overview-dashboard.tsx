@@ -73,14 +73,14 @@ import { UptimePanel } from './uptime-panel'
 const SETUP_GUIDE_VISIBILITY_STORAGE_KEY =
   'dashboard_overview_setup_guide_expanded'
 
+// meteorite: a neutral request sample, with no vendor SDK or model name (D-070).
 const SETUP_GUIDE_CODE_PATTERN = [
-  'const request = await client.responses.create({',
-  "  model: 'gpt-4.1-mini',",
-  "  input: 'Start routing traffic',",
-  '})',
+  'POST /v1/chat/completions',
+  'Authorization: Bearer <your API key>',
   '',
-  'if (request.output_text) {',
-  '  console.log(request.output_text)',
+  '{',
+  '  "model": "<model name>",',
+  '  "messages": [{ "role": "user", "content": "Hello" }]',
   '}',
 ].join('\n')
 

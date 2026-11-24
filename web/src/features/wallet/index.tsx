@@ -60,6 +60,10 @@ interface WalletProps {
   initialShowHistory?: boolean
 }
 
+// meteorite: the stock add-funds form (redemption codes, other payment providers), plans and
+// referral rewards are hidden; the balance is topped up through the meteorite page (D-070).
+const SHOW_STOCK_WALLET = false
+
 export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
   const [user, setUser] = useState<UserWalletData | null>(null)
@@ -292,6 +296,8 @@ export function Wallet(props: WalletProps) {
             <WalletStatsCard user={user} loading={userLoading} />
             <MeteoriteTopupLink />
 
+            {SHOW_STOCK_WALLET && (
+              <>
             <div
               className={
                 showSubscriptionPanel
@@ -350,6 +356,8 @@ export function Wallet(props: WalletProps) {
               }
               loading={affiliateLoading}
             />
+              </>
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

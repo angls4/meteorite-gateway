@@ -350,6 +350,12 @@ func runLogCleanupTask(ctx context.Context, task *model.SystemTask, runnerID str
 		payload.BatchSize = logCleanupBatchSize
 	}
 
+	// meteorite: free usage rows follow the same 90 day retention as request metadata (R-033).
+	if err := model.MeteoritePurgeFreeUsage(payload.TargetTimestamp); err != nil {
+		failSystemTask(task, runnerID, err)
+		return
+	}
+
 	state := LogCleanupState{}
 	if err := task.DecodeState(&state); err != nil {
 		failSystemTask(task, runnerID, err)

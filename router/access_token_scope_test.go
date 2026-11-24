@@ -25,6 +25,7 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/setup",
 	"POST /api/setup",
 	"GET /api/status",
+	"GET /api/meteorite/public/pools", // meteorite: public pool levels, no login (R-037)
 	"GET /api/uptime/status",
 	"GET /api/notice",
 	"GET /api/user-agreement",

@@ -1,0 +1,209 @@
+package controller
+
+import (
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/gin-gonic/gin"
+)
+
+// meteorite: the rewards endpoints of a signed-in user (STAGE2-19, D-088). They use the gateway
+// session of the user, so a user reads and changes only their own data; the free key is the only
+// key they manage here, regular keys stay on the gateway's own token page.
+
+const meteoriteFreeKeyName = "free key"
+
+func meteoriteFreeKeyView(userId int) (any, error) {
+	token, err := model.MeteoriteFreeToken(userId)
+	if err != nil || token == nil {
+		return nil, err
+	}
+	return meteoriteKeyOf(token), nil
+}
+
+// MeteoriteMe is everything the rewards page and the home cards need in one call.
+func MeteoriteMe(c *gin.Context) {
+	userId := c.GetInt("id")
+	user, err := model.GetUserById(userId, false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	rewards, err := meteoriteRewardsOf(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	key, err := meteoriteFreeKeyView(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	rewards["email_verified"] = user.Email != ""
+	rewards["balance_usd"] = float64(user.Quota) / common.QuotaPerUnit
+	rewards["free_key"] = key
+	common.ApiSuccess(c, rewards)
+}
+
+// MeteoriteMeClaim makes the free key once, only for an account with a verified email. A second
+// claim returns the state of the key without a secret.
+func MeteoriteMeClaim(c *gin.Context) {
+	userId := c.GetInt("id")
+	user, err := model.GetUserById(userId, false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if user.Email == "" {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "verify your email first"})
+		return
+	}
+	token, secret, err := model.MeteoriteCreateKey(userId, meteoriteFreeKeyName, model.MeteoriteKindFree,
+		operation_setting.GetMaxUserTokens())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	reply := gin.H{"key": meteoriteKeyOf(token), "secret": nil}
+	if secret != "" {
+		reply["secret"] = "sk-" + secret
+	}
+	common.ApiSuccess(c, reply)
+}
+
+func meteoriteOwnFreeKey(c *gin.Context) (*model.Token, bool) {
+	token, err := model.MeteoriteFreeToken(c.GetInt("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return nil, false
+	}
+	if token == nil {
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "no free key"})
+		return nil, false
+	}
+	return token, true
+}
+
+func MeteoriteMeRotate(c *gin.Context) {
+	token, ok := meteoriteOwnFreeKey(c)
+	if !ok {
+		return
+	}
+	secret, err := model.MeteoriteRotateKey(token.UserId, token.Id)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"secret": "sk-" + secret})
+}
+
+func MeteoriteMeRevoke(c *gin.Context) {
+	token, ok := meteoriteOwnFreeKey(c)
+	if !ok {
+		return
+	}
+	if err := token.Delete(); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"revoked": true})
+}
+
+func MeteoriteMeSwitch(c *gin.Context) {
+	var req struct {
+		Continue bool `json:"continue"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid request"})
+		return
+	}
+	token, ok := meteoriteOwnFreeKey(c)
+	if !ok {
+		return
+	}
+	if err := model.MeteoriteSetContinue(token.UserId, token.Id, req.Continue); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"continue": req.Continue})
+}
+
+// MeteoriteMeUsage lists the free token requests of the last 30 days, newest first.
+func MeteoriteMeUsage(c *gin.Context) {
+	rows, err := model.MeteoriteFreeUsageSince(c.GetInt("id"), time.Now().Unix()-30*24*3600)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if len(rows) > 100 {
+		rows = rows[len(rows)-100:]
+	}
+	common.ApiSuccess(c, rows)
+}
+
+// MeteoriteMeData is the data download of the rewards mechanism for the signed-in user.
+func MeteoriteMeData(c *gin.Context) {
+	userId := c.GetInt("id")
+	usage, err := model.MeteoriteFreeUsageSince(userId, time.Now().Unix()-90*24*3600)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var topups []model.MeteoriteTopup
+	if err := model.DB.Where("user_id = ?", userId).Order("id").Find(&topups).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"free_token_usage": usage, "topups": topups})
+}
+
+// meteoriteMinUsersShown is the privacy guard of R-038.
+const meteoriteMinUsersShown = 10
+
+// MeteoritePublicPools is the share left of every pool and the free token use of the last hour,
+// with no personal data (R-037, R-038). The edge caches it for 30 seconds.
+func MeteoritePublicPools(c *gin.Context) {
+	now := time.Now().Unix()
+	pools := []gin.H{}
+	for _, p := range setting.MeteoriteRewardPools() {
+		used, err := model.MeteoritePoolUsed(p.ID, now)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		var tokens, requests, users int64
+		if err := model.MeteoriteHourStats(p.ID, now, &tokens, &requests, &users); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		left := 0.0
+		if p.SizeTokens > 0 {
+			left = 100 * (1 - float64(used)/float64(p.SizeTokens))
+			if left < 0 {
+				left = 0
+			}
+		}
+		hour := gin.H{"fewer_than_users": meteoriteMinUsersShown}
+		if users >= meteoriteMinUsersShown {
+			hour = gin.H{"tokens": tokens, "requests": requests, "users": users}
+		}
+		pools = append(pools, gin.H{
+			"name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens,
+			"share_left": roundOneDecimal(left), "used_up": used >= p.SizeTokens, "hour": hour,
+			"tokens_left": max(0, p.SizeTokens-used), "models": p.Models,
+		})
+	}
+	c.Header("Cache-Control", "public, max-age=30")
+	c.JSON(http.StatusOK, gin.H{"pools": pools})
+}
+
+func roundOneDecimal(v float64) float64 {
+	var out float64
+	_, _ = fmt.Sscanf(fmt.Sprintf("%.1f", v), "%f", &out)
+	return out
+}
