@@ -105,6 +105,11 @@ export function Playground() {
           modelValue={config.model}
           models={models}
           onGroupChange={(value) => updateConfig('group', value)}
+          tokenId={config.token_id}
+          onTokenChange={(id, group) => {
+            updateConfig('token_id', id)
+            if (group) updateConfig('group', group)
+          }}
           onConfigChange={updateConfig}
           onClearMessages={handleClearMessages}
           onModelChange={(value) => updateConfig('model', value)}

@@ -40,6 +40,7 @@ export function buildChatCompletionPayload(
   const payload: ChatCompletionRequest = {
     model: config.model,
     group: config.group,
+    token_id: config.token_id ?? undefined,
     messages: processedMessages,
     stream: config.stream,
   }

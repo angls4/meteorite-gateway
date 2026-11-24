@@ -49,6 +49,8 @@ interface PlaygroundInputProps {
   groups: GroupOption[]
   groupValue: string
   onGroupChange: (value: string) => void
+  tokenId: number | null
+  onTokenChange: (id: number | null, group: string) => void
   hasMessages?: boolean
   onConfigChange: <K extends keyof PlaygroundConfig>(
     key: K,
@@ -75,6 +77,8 @@ export function PlaygroundInput({
   groups,
   groupValue,
   onGroupChange,
+  tokenId,
+  onTokenChange,
   hasMessages = false,
   onConfigChange,
   onClearMessages,
@@ -121,6 +125,8 @@ export function PlaygroundInput({
             models={models}
             modelValue={modelValue}
             onGroupChange={onGroupChange}
+            tokenId={tokenId}
+            onTokenChange={onTokenChange}
             onModelChange={onModelChange}
             onStop={onStop}
             text={text}

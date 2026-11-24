@@ -68,6 +68,7 @@ export interface ContentPart {
 export interface ChatCompletionRequest {
   model: string
   group?: string
+  token_id?: number
   messages: ChatCompletionMessage[]
   stream: boolean
   temperature?: number
@@ -121,6 +122,7 @@ export interface ChatCompletionResponse {
 export interface PlaygroundConfig {
   model: string
   group: string
+  token_id: number | null
   temperature: number
   top_p: number
   max_tokens: number

@@ -25,6 +25,7 @@ import { ModelGroupSelector } from '@/components/model-group-selector'
 
 import { getInputControlState } from '../../lib'
 import type { GroupOption, ModelOption } from '../../types'
+import { ApiKeySelect } from './api-key-select'
 
 type PlaygroundInputControlsProps = {
   disabled?: boolean
@@ -34,6 +35,8 @@ type PlaygroundInputControlsProps = {
   isModelLoading?: boolean
   models: ModelOption[]
   modelValue: string
+  tokenId: number | null
+  onTokenChange: (id: number | null, group: string) => void
   onGroupChange: (value: string) => void
   onModelChange: (value: string) => void
   onStop?: () => void
@@ -49,6 +52,8 @@ export function PlaygroundInputControls({
   isModelLoading = false,
   models,
   modelValue,
+  tokenId,
+  onTokenChange,
   onGroupChange,
   onModelChange,
   onStop,
@@ -64,11 +69,18 @@ export function PlaygroundInputControls({
       isGenerating,
       isModelLoading,
       models,
+      tokenId,
       text,
     })
 
   const renderSelector = () => (
-    <ModelGroupSelector
+    <div className='flex min-w-0 items-center gap-2'>
+      <ApiKeySelect
+        value={tokenId}
+        disabled={disabled}
+        onChange={onTokenChange}
+      />
+      <ModelGroupSelector
       selectedModel={modelValue}
       models={models}
       onModelChange={onModelChange}
@@ -76,7 +88,8 @@ export function PlaygroundInputControls({
       groups={groups}
       onGroupChange={onGroupChange}
       disabled={isSelectorDisabled}
-    />
+      />
+    </div>
   )
 
   const renderSubmitButton = () =>
