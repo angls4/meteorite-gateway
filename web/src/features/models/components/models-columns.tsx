@@ -31,8 +31,13 @@ import {
   TooltipContent,
 } from '@/components/ui/tooltip'
 import {
+  AdjustmentNote,
+  ChargedPriceCell,
+} from '@/features/meteorite-prices/charged-price-cell'
+import {
   useCanEditModelPricing,
   type ModelPricingConfig,
+  type ModelPricingEntry,
 } from '@/features/model-pricing/api'
 import { modelPricingDisplay } from '@/features/model-pricing/pricing'
 import { ModelPriceCell } from '@/features/pricing/components/model-price-cell'
@@ -49,6 +54,16 @@ import { ModelSquareStatus } from './model-square-status'
 import { useModels } from './models-provider'
 
 const EMPTY_VENDORS: Vendor[] = []
+
+// meteorite: a model with no default price of its own is billed at its source price and the
+// list shows the charged price from the meteorite layers instead (D-072).
+function hasOwnPrice(effective: ModelPricingEntry['effective']): boolean {
+  return (
+    effective.ModelRatio !== undefined ||
+    effective.ModelPrice !== undefined ||
+    effective['billing_setting.billing_mode'] === 'tiered_expr'
+  )
+}
 
 export function useModelsColumns(
   vendors: Vendor[] = EMPTY_VENDORS,
@@ -188,16 +203,21 @@ export function useModelsColumns(
                 setOpen('price-model')
               }}
             >
-              <ModelPriceCell
-                model={modelPricingDisplay(
-                  entry ?? {
-                    model_name: row.original.model_name,
-                    effective: {},
-                  }
-                )}
-                options={{ tokenUnit: 'M' }}
-                showExpression={false}
-              />
+              {entry && hasOwnPrice(entry.effective) ? (
+                <ModelPriceCell
+                  model={modelPricingDisplay(
+                    entry ?? {
+                      model_name: row.original.model_name,
+                      effective: {},
+                    }
+                  )}
+                  options={{ tokenUnit: 'M' }}
+                  showExpression={false}
+                />
+              ) : (
+                <ChargedPriceCell modelName={row.original.model_name} />
+              )}
+              <AdjustmentNote modelName={row.original.model_name} />
             </Button>
           )
         },

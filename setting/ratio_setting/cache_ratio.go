@@ -164,6 +164,9 @@ func UpdateCreateCacheRatioByJSONString(jsonStr string) error {
 func GetCacheRatio(name string) (float64, bool) {
 	ratio, ok := cacheRatioMap.Get(name)
 	if !ok {
+		if source, found := sourceCacheRatio(name); found { // meteorite: D-072
+			return source, true
+		}
 		return DefaultCacheRatio, false
 	}
 	return ratio, true
@@ -172,6 +175,9 @@ func GetCacheRatio(name string) (float64, bool) {
 func GetCreateCacheRatio(name string) (float64, bool) {
 	ratio, ok := createCacheRatioMap.Get(name)
 	if !ok {
+		if source, found := sourceCreateCacheRatio(name); found { // meteorite: D-072
+			return source, true
+		}
 		return DefaultCreateCacheRatio, false
 	}
 	return ratio, true

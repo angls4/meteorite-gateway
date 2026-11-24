@@ -69,6 +69,7 @@ type BillingSnapshot struct {
 	ExprString                string         `json:"expr_string"`
 	ExprHash                  string         `json:"expr_hash"`
 	GroupRatio                float64        `json:"group_ratio"`
+	MeteoriteFactor           *float64       `json:"meteorite_factor,omitempty"` // meteorite: the model's price adjustment (D-072); nil means 1
 	EstimatedPromptTokens     int            `json:"estimated_prompt_tokens"`
 	EstimatedCompletionTokens int            `json:"estimated_completion_tokens"`
 	PreConsumeMultiplier      float64        `json:"pre_consume_multiplier,omitempty"` // Reservation only; zero in older snapshots means 1.
@@ -108,4 +109,12 @@ type TieredResult struct {
 func ExprHashString(expr string) string {
 	h := sha256.Sum256([]byte(expr))
 	return fmt.Sprintf("%x", h)
+}
+
+// AdjustFactor is the meteorite price adjustment frozen into the snapshot, 1 when there is none.
+func (s *BillingSnapshot) AdjustFactor() float64 {
+	if s.MeteoriteFactor == nil {
+		return 1
+	}
+	return *s.MeteoriteFactor
 }

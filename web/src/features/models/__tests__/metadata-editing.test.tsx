@@ -30,7 +30,6 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { pricingOptions } from '@/features/model-pricing/pricing'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -59,6 +58,21 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
+function adjustmentList(names: string[], adjustment = 0) {
+  return names.map((name) => ({
+    model_name: name,
+    in_channel: true,
+    billing: 'token',
+    default: { input: 2, output: 10, cache: 0.2, create_cache: 2.5 },
+    adjustment: {
+      input: adjustment,
+      output: adjustment,
+      cache: adjustment,
+      create_cache: adjustment,
+    },
+  }))
+}
+
 function renderModelActions(currentModel: Model = model, role = 100) {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role })
   const client = new QueryClient({
@@ -76,37 +90,20 @@ function renderModelActions(currentModel: Model = model, role = 100) {
 }
 
 describe('model pricing entry', () => {
-  it('saves pricing and opens connections for a channel model without creating metadata', async () => {
+  it('saves a price adjustment and opens connections for a channel model without creating metadata', async () => {
     const channelModel = { ...model, id: 0, model_name: 'channel-only' }
-    let storedPrice = 1.5
     const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
-      if (url === '/api/option/model_pricing') {
+      if (url === '/api/option/meteorite_prices') {
         return {
-          data: {
-            success: true,
-            data: {
-              entries: [
-                {
-                  model_name: 'channel-only',
-                  version: 'v1',
-                  configured: { ModelPrice: storedPrice },
-                  effective: { ModelPrice: storedPrice },
-                },
-              ],
-              options: pricingOptions({}),
-              empty_version: 'empty',
-            },
-          },
+          data: { success: true, data: adjustmentList(['channel-only']) },
         }
       }
       return { data: { success: true, data: { items: [] } } }
     })
     const post = vi.spyOn(api, 'post')
-    const put = vi.spyOn(api, 'put')
-    const patch = vi.spyOn(api, 'patch').mockImplementation(async () => {
-      storedPrice = 0
-      return { data: { success: true } }
-    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
     const client = renderModelActions(channelModel)
     const user = userEvent.setup()
     expect(screen.getByRole('button', { name: 'Add metadata' })).toBeVisible()
@@ -114,30 +111,21 @@ describe('model pricing entry', () => {
       screen.queryByRole('button', { name: 'Open menu' })
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Pricing' }))
-    expect(screen.getByRole('tab', { name: 'Pricing' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true'
-    )
     expect(
-      await screen.findByRole('button', { name: 'Save model prices' })
-    ).toBeVisible()
-    const price = await screen.findByPlaceholderText('0.01')
-    await user.clear(price)
-    await user.type(price, '0')
-    await user.click(screen.getByRole('button', { name: 'Save model prices' }))
+      screen.getByRole('tab', { name: 'Price adjustment' })
+    ).not.toHaveAttribute('aria-disabled', 'true')
+    const percent = await screen.findByRole('spinbutton', {
+      name: 'All prices %',
+    })
+    await user.clear(percent)
+    await user.type(percent, '-50')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() =>
-      expect(patch).toHaveBeenCalledWith('/api/option/model_pricing', {
-        changes: [
-          {
-            model_name: 'channel-only',
-            expected_version: 'v1',
-            pricing: { ModelPrice: 0, 'billing_setting.billing_mode': 'ratio' },
-            reset: false,
-          },
-        ],
+      expect(put).toHaveBeenCalledWith('/api/option/', {
+        key: 'MeteoriteAdjustment',
+        value: JSON.stringify({ 'channel-only': -50 }),
       })
     )
-    expect(put).not.toHaveBeenCalled()
     await user.click(screen.getByRole('tab', { name: 'Channels and groups' }))
     expect(
       screen.getByText(
@@ -149,7 +137,7 @@ describe('model pricing entry', () => {
     client.clear()
   })
 
-  it('opens pricing directly, keeps it selected after metadata loads, and reopens Edit on metadata', async () => {
+  it('opens the price adjustment directly, keeps it selected after metadata loads, and reopens Edit on metadata', async () => {
     let resolveDetail!: (value: Awaited<ReturnType<typeof api.get>>) => void
     const detail = new Promise<Awaited<ReturnType<typeof api.get>>>(
       (resolve) => {
@@ -158,22 +146,11 @@ describe('model pricing entry', () => {
     )
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url === '/api/models/7') return detail
-      if (url === '/api/option/model_pricing') {
+      if (url === '/api/option/meteorite_prices') {
         return {
           data: {
             success: true,
-            data: {
-              entries: [
-                {
-                  model_name: model.model_name,
-                  version: 'v1',
-                  configured: { ModelRatio: 3.25, CompletionRatio: 27 / 6.5 },
-                  effective: { ModelRatio: 3.25, CompletionRatio: 27 / 6.5 },
-                },
-              ],
-              options: pricingOptions({}),
-              empty_version: 'empty',
-            },
+            data: adjustmentList([model.model_name], 25),
           },
         }
       }
@@ -182,28 +159,26 @@ describe('model pricing entry', () => {
     const client = renderModelActions()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Pricing' }))
-    expect(screen.getByRole('tab', { name: 'Pricing' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
+    expect(
+      screen.getByRole('tab', { name: 'Price adjustment' })
+    ).toHaveAttribute('aria-selected', 'true')
     await act(async () =>
       resolveDetail({ data: { success: true, data: model } })
     )
-    expect(screen.getByRole('tab', { name: 'Pricing' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
     expect(
-      await screen.findByRole('textbox', { name: 'Input price' })
-    ).toHaveValue('6.5')
+      screen.getByRole('tab', { name: 'Price adjustment' })
+    ).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.queryByRole('heading', { name: 'Edit model pricing' })
-    ).not.toBeInTheDocument()
+      await screen.findByRole('spinbutton', { name: 'All prices %' })
+    ).toHaveValue(25)
     expect(
       screen.queryByRole('textbox', { name: 'Model name' })
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('complementary', { name: 'Preview' })).toBeVisible()
-    for (const tab of ['Model metadata', 'Channels and groups', 'Pricing']) {
+    for (const tab of [
+      'Model metadata',
+      'Channels and groups',
+      'Price adjustment',
+    ]) {
       expect(screen.getByRole('tab', { name: tab })).toHaveClass(
         'min-w-0',
         'whitespace-normal'
@@ -235,7 +210,7 @@ describe('model pricing entry', () => {
     client.clear()
   })
 
-  it('requires a concrete model for matching rules and protects an unsaved price on close', async () => {
+  it('requires a concrete model for matching rules and protects an unsaved adjustment on close', async () => {
     const matchedModel = {
       ...model,
       name_rule: 1,
@@ -245,22 +220,11 @@ describe('model pricing entry', () => {
       if (url === '/api/models/7') {
         return { data: { success: true, data: matchedModel } }
       }
-      if (url === '/api/option/model_pricing') {
+      if (url === '/api/option/meteorite_prices') {
         return {
           data: {
             success: true,
-            data: {
-              entries: [
-                {
-                  model_name: 'example-concrete',
-                  version: 'v1',
-                  configured: { ModelPrice: 1.5 },
-                  effective: { ModelPrice: 1.5 },
-                },
-              ],
-              options: pricingOptions({}),
-              empty_version: 'empty',
-            },
+            data: adjustmentList(['example-concrete'], 10),
           },
         }
       }
@@ -273,21 +237,23 @@ describe('model pricing entry', () => {
       await screen.findByRole('combobox', { name: 'Select model' })
     )
     expect(
-      get.mock.calls.some(([url]) => url === '/api/option/model_pricing')
+      get.mock.calls.some(([url]) => url === '/api/option/meteorite_prices')
     ).toBe(false)
     await user.click(
       await screen.findByRole('option', { name: 'example-concrete' })
     )
-    const price = await screen.findByPlaceholderText('0.01')
-    await waitFor(() => expect(price).toHaveValue('1.5'))
-    await user.clear(price)
-    await user.type(price, '2')
+    const percent = await screen.findByRole('spinbutton', {
+      name: 'All prices %',
+    })
+    await waitFor(() => expect(percent).toHaveValue(10))
+    await user.clear(percent)
+    await user.type(percent, '20')
     await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       'Discard unsaved changes?'
     )
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(price).toHaveValue('2')
+    expect(percent).toHaveValue(20)
     client.clear()
   })
 })
@@ -537,10 +503,8 @@ describe('metadata editing', () => {
       endpoints: '',
     })
   })
-  it('keeps metadata drafts while saving pricing independently and preserves the price draft across tabs', async () => {
+  it('keeps metadata drafts while saving the adjustment independently and preserves the adjustment draft across tabs', async () => {
     useAuthStore.getState().auth.setUser({ id: 1, username: 'root', role: 100 })
-    let version = 'v1'
-    let storedPrice = 1.5
     const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url === '/api/models/7') {
         return { data: { success: true, data: model } }
@@ -555,37 +519,17 @@ describe('metadata editing', () => {
           },
         }
       }
-      if (url === '/api/option/model_pricing') {
+      if (url === '/api/option/meteorite_prices') {
         return {
-          data: {
-            success: true,
-            data: {
-              entries: [
-                {
-                  model_name: model.model_name,
-                  version,
-                  configured: { ModelPrice: storedPrice },
-                  effective: { ModelPrice: storedPrice },
-                },
-              ],
-              options: pricingOptions({ ModelPrice: '{"example-model":1.5}' }),
-              empty_version: 'empty',
-            },
-          },
+          data: { success: true, data: adjustmentList([model.model_name]) },
         }
       }
       return { data: { success: true, data: [], vendors: [] } }
     })
     const put = vi
       .spyOn(api, 'put')
-      .mockResolvedValue({ data: { success: true, data: model } })
-    const patch = vi
-      .spyOn(api, 'patch')
       .mockResolvedValueOnce({
-        data: {
-          success: false,
-          message: 'Model pricing changed; reload before saving',
-        },
+        data: { success: false, message: 'Adjustment is invalid' },
       })
       .mockResolvedValue({ data: { success: true } })
     const client = new QueryClient({
@@ -606,56 +550,34 @@ describe('metadata editing', () => {
     const user = userEvent.setup()
     await user.clear(description)
     await user.type(description, 'Unsaved metadata draft')
-    await user.click(screen.getByRole('tab', { name: 'Pricing' }))
-    const price = await screen.findByPlaceholderText('0.01')
-    await waitFor(() => expect(price).toHaveValue('1.5'))
-    await user.clear(price)
-    await user.type(price, '0')
+    await user.click(screen.getByRole('tab', { name: 'Price adjustment' }))
+    const percent = await screen.findByRole('spinbutton', {
+      name: 'All prices %',
+    })
+    await user.clear(percent)
+    await user.type(percent, '-10')
     await user.click(screen.getByRole('tab', { name: 'Model metadata' }))
     expect(screen.getByLabelText('Description')).toHaveValue(
       'Unsaved metadata draft'
     )
-    await user.click(screen.getByRole('tab', { name: 'Pricing' }))
-    expect(screen.getByPlaceholderText('0.01')).toHaveValue('0')
-    await user.click(screen.getByRole('button', { name: 'Save model prices' }))
-    await waitFor(() =>
-      expect(patch).toHaveBeenCalledWith('/api/option/model_pricing', {
-        changes: [
-          {
-            model_name: 'example-model',
-            expected_version: 'v1',
-            pricing: { ModelPrice: 0, 'billing_setting.billing_mode': 'ratio' },
-            reset: false,
-          },
-        ],
-      })
-    )
-    version = 'v2'
-    storedPrice = 2
-    await user.click(
-      await screen.findByRole('button', { name: 'Reload pricing' })
-    )
-    await waitFor(() =>
-      expect(screen.getByPlaceholderText('0.01')).toHaveValue('2')
-    )
-    await user.clear(screen.getByPlaceholderText('0.01'))
-    await user.type(screen.getByPlaceholderText('0.01'), '0')
-    await user.click(screen.getByRole('button', { name: 'Save model prices' }))
-    await waitFor(() =>
-      expect(patch).toHaveBeenLastCalledWith('/api/option/model_pricing', {
-        changes: [
-          {
-            model_name: 'example-model',
-            expected_version: 'v2',
-            pricing: { ModelPrice: 0, 'billing_setting.billing_mode': 'ratio' },
-            reset: false,
-          },
-        ],
-      })
-    )
-    expect(put).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('tab', { name: 'Price adjustment' }))
     expect(
-      get.mock.calls.some(([url]) => url === '/api/option/model_pricing')
+      screen.getByRole('spinbutton', { name: 'All prices %' })
+    ).toHaveValue(-10)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    expect(
+      screen.getByRole('spinbutton', { name: 'All prices %' })
+    ).toHaveValue(-10)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() =>
+      expect(put).toHaveBeenLastCalledWith('/api/option/', {
+        key: 'MeteoriteAdjustment',
+        value: JSON.stringify({ 'example-model': -10 }),
+      })
+    )
+    expect(
+      get.mock.calls.some(([url]) => url === '/api/option/meteorite_prices')
     ).toBe(true)
     await user.click(screen.getByRole('tab', { name: 'Model metadata' }))
     expect(screen.getByLabelText('Description')).toHaveValue(

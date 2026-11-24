@@ -43,6 +43,7 @@ import { SettingsPageTitleStatusPortal } from '../components/settings-page-conte
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { positiveIntegerSchema } from '../utils/numeric-field'
+import { ChargeSettings } from './charge-settings'
 import { GroupRatioForm } from './group-ratio-form'
 import { ModelRatioForm } from './model-ratio-form'
 import { ToolPriceSettings } from './tool-price-settings'
@@ -154,6 +155,7 @@ type RatioTabId =
   | 'models'
   | 'unset-models'
   | 'groups'
+  | 'charge'
   | 'tool-prices'
   | 'upstream-sync'
 
@@ -459,6 +461,7 @@ export function RatioSettingsCard({
     models: 'Model prices',
     'unset-models': 'Unset price models',
     groups: 'Group ratios',
+    charge: 'Charged price',
     'tool-prices': 'Tool prices',
     'upstream-sync': 'Upstream price sync',
   }
@@ -519,6 +522,7 @@ export function RatioSettingsCard({
         />
       )
     }
+    if (tab === 'charge') return <ChargeSettings />
     if (tab === 'tool-prices') {
       return <ToolPriceSettings defaultValue={toolPricesDefault} />
     }

@@ -63,7 +63,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { ModelPricingPanel } from '@/features/model-pricing/model-pricing-panel'
+import { PriceAdjustmentPanel } from '@/features/meteorite-prices/price-adjustment-panel'
 import {
   requireServerSuccess,
   createServerError,
@@ -277,7 +277,7 @@ export function ModelMutateDrawer(props: {
                 disabled={!hasModelName}
                 className='h-auto min-w-0 whitespace-normal'
               >
-                {t('Pricing')}
+                {t('Price adjustment')}
               </TabsTrigger>
               <TabsTrigger
                 value='connections'
@@ -656,7 +656,7 @@ export function ModelMutateDrawer(props: {
                 </div>
               )}
               {(savedModel.name_rule === 0 || pricingName) && (
-                <ModelPricingPanel
+                <PriceAdjustmentPanel
                   onDirtyChange={setPricingDirty}
                   key={
                     savedModel.name_rule === 0

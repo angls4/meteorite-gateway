@@ -109,11 +109,12 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 				return hosttypes.PriceData{}, modelPriceNotConfiguredError(c, matchName, info.UserId)
 			}
 		}
-		// meteorite: the user pays a percentage of the official price (R-013).
-		modelRatio *= setting.MeteoritePriceFactor(billingModelName)
 		completionRatio = ratio_setting.GetCompletionRatio(billingModelName)
 		cacheRatio, _ = ratio_setting.GetCacheRatio(billingModelName)
 		cacheCreationRatio, _ = ratio_setting.GetCreateCacheRatio(billingModelName)
+		// meteorite: the user pays the default price moved by the model's adjustment (D-072).
+		modelRatio, completionRatio, cacheRatio, cacheCreationRatio = setting.MeteoriteAdjustRatios(
+			billingModelName, modelRatio, completionRatio, cacheRatio, cacheCreationRatio)
 		cacheCreationRatio5m = cacheCreationRatio
 		// 固定1h和5min缓存写入价格的比例
 		cacheCreationRatio1h = cacheCreationRatio * hosttypes.ClaudeCacheCreation1hMultiplier
@@ -131,7 +132,7 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 			info.ImageQuotaBeforeGroup = preConsumedTokens * modelRatio
 		}
 	} else {
-		modelPrice *= setting.MeteoritePriceFactor(billingModelName) // meteorite: R-013
+		modelPrice *= setting.MeteoriteInputFactor(billingModelName) // meteorite: D-072
 		if meta.ImagePriceRatio != 0 {
 			modelPrice = modelPrice * meta.ImagePriceRatio
 		}
@@ -407,7 +408,9 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	}
 
 	// Expression coefficients are $/1M tokens prices; convert to quota the same way per-call billing does.
-	quotaBeforeGroup := rawCost / 1_000_000 * common.QuotaPerUnit
+	// meteorite: the price adjustment of the model applies to the expression's result (D-072).
+	adjustFactor := setting.MeteoriteInputFactor(billingModelName)
+	quotaBeforeGroup := rawCost / 1_000_000 * common.QuotaPerUnit * adjustFactor
 	// Scale the reservation, preserving the expression's context-length tier
 	// and leaving actual settlement and fixed request prices unchanged.
 	if trace.BillingUnit != billingexpr.BillingUnitRequest {
@@ -433,6 +436,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		ExprString:                exprStr,
 		ExprHash:                  exprHash,
 		GroupRatio:                groupRatioInfo.GroupRatio,
+		MeteoriteFactor:           &adjustFactor,
 		EstimatedPromptTokens:     promptTokens,
 		EstimatedCompletionTokens: 0,
 		PreConsumeMultiplier:      preConsumeMultiplier,

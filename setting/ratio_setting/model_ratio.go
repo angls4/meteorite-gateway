@@ -387,6 +387,9 @@ func GetModelRatio(name string) (float64, bool, string) {
 
 	ratio, ok := modelRatioMap.Get(name)
 	if !ok {
+		if source, found := sourceModelRatio(name); found { // meteorite: D-072
+			return source, true, name
+		}
 		return 37.5, operation_setting.SelfUseModeEnabled, name
 	}
 	return ratio, true, name
@@ -447,6 +450,8 @@ func GetCompletionRatioInfo(name string) CompletionRatioInfo {
 	var configured *float64
 	if ratio, ok := completionRatioMap.Get(name); ok {
 		configured = &ratio
+	} else if source, found := sourceCompletionRatio(name); found { // meteorite: D-072
+		configured = &source
 	}
 	return ResolveCompletionRatio(name, configured)
 }
