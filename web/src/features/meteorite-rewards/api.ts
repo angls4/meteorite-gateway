@@ -9,6 +9,8 @@ export type RewardTier = {
   name: string
   min_topup_usd: number
   daily_tokens: number
+  rpm_limit?: number
+  tpm_limit?: number
 }
 
 export type RewardPool = {
@@ -26,9 +28,12 @@ export type FreeKey = {
   status: number
   masked: string
   continue: boolean
+  rpm_limit?: number
+  tpm_limit?: number
 }
 
 export type MyRewards = {
+  limits?: { rpm: number; tpm: number }
   email_verified: boolean
   balance_usd: number
   topup_total_usd: number

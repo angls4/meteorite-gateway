@@ -14,6 +14,8 @@ type meteoriteKeyView struct {
 	CreatedTime int64  `json:"created_time"`
 	Masked      string `json:"masked"`
 	Continue    bool   `json:"continue"`
+	RpmLimit    int    `json:"rpm_limit"`
+	TpmLimit    int    `json:"tpm_limit"`
 }
 
 func meteoriteKeyOf(t *model.Token) meteoriteKeyView {
@@ -21,5 +23,5 @@ func meteoriteKeyOf(t *model.Token) meteoriteKeyView {
 	if t.MeteoriteKind == model.MeteoriteKindFree {
 		kind = "free"
 	}
-	return meteoriteKeyView{t.Id, t.Name, kind, t.Status, t.CreatedTime, model.MeteoriteMaskKey(t.Key), t.MeteoriteContinue}
+	return meteoriteKeyView{t.Id, t.Name, kind, t.Status, t.CreatedTime, model.MeteoriteMaskKey(t.Key), t.MeteoriteContinue, t.RpmLimit, t.TpmLimit}
 }

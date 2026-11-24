@@ -86,6 +86,7 @@ func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuo
 			))
 		}
 
+		MeteoriteKeyAddTokens(relayInfo.TokenId, int64(relayInfo.MeteoriteBilledTokens)) // meteorite: R-040
 		if err := meteoriteSettleFree(relayInfo, actualQuota); err != nil {
 			logger.LogError(ctx, common.LogText("error settling free tokens: %s", err.Error()))
 		}

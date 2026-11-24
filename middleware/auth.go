@@ -681,6 +681,8 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 	c.Set("token_unlimited_quota", token.UnlimitedQuota)
 	c.Set("meteorite_token_kind", token.MeteoriteKind) // meteorite: R-027
 	c.Set("meteorite_token_continue", token.MeteoriteContinue)
+	c.Set("meteorite_rpm_limit", token.RpmLimit) // meteorite: R-040
+	c.Set("meteorite_tpm_limit", token.TpmLimit)
 	if !token.UnlimitedQuota {
 		c.Set("token_quota", token.RemainQuota)
 	}

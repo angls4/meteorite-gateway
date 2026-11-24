@@ -35,8 +35,11 @@ type Token struct {
 	// meteorite: a free key draws on the daily allowance and the pools, a regular key on the balance (R-027, R-039).
 	MeteoriteKind     string `json:"meteorite_kind" gorm:"type:varchar(8);default:''"`
 	MeteoriteContinue bool   `json:"meteorite_continue" gorm:"default:false"`
-	CacheExpiresAt    int64  `json:"-" gorm:"-"`
-	CacheMAC          string `json:"-" gorm:"-"`
+	// meteorite: limits per minute set by the admin for this key; 0 means the default of the tier (R-040)
+	RpmLimit       int    `json:"rpm_limit" gorm:"default:0"`
+	TpmLimit       int    `json:"tpm_limit" gorm:"default:0"`
+	CacheExpiresAt int64  `json:"-" gorm:"-"`
+	CacheMAC       string `json:"-" gorm:"-"`
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {

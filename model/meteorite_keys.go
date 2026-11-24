@@ -88,6 +88,26 @@ func MeteoriteRotateKey(userId, id int) (string, error) {
 	return key, nil
 }
 
+// MeteoriteSetKeyLimits sets the admin's override of the limits of one key; 0 means the tier default.
+func MeteoriteSetKeyLimits(tokenId, rpm, tpm int) error {
+	var token Token
+	if err := DB.First(&token, "id = ?", tokenId).Error; err != nil {
+		return err
+	}
+	if cacheErr := invalidateTokenCacheForMutation(token.Key); cacheErr != nil {
+		common.SysLog(common.LogText("failed to invalidate token cache before the limits change: %s", cacheErr.Error()))
+	}
+	return DB.Model(&token).Select("rpm_limit", "tpm_limit").Updates(map[string]any{"rpm_limit": rpm, "tpm_limit": tpm}).Error
+}
+
+// MeteoriteKeysWithLimits are the keys that carry an override.
+func MeteoriteKeysWithLimits() ([]Token, error) {
+	var tokens []Token
+	err := DB.Select("id", "user_id", "name", "rpm_limit", "tpm_limit", "meteorite_kind").
+		Where("rpm_limit > 0 OR tpm_limit > 0").Order("id").Find(&tokens).Error
+	return tokens, err
+}
+
 func MeteoriteSetContinue(userId, id int, on bool) error {
 	token, err := GetTokenByIds(id, userId)
 	if err != nil {

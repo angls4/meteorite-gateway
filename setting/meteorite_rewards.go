@@ -17,6 +17,9 @@ type RewardTier struct {
 	Name        string  `json:"name"`
 	MinTopupUSD float64 `json:"min_topup_usd"`
 	DailyTokens int64   `json:"daily_tokens"`
+	// default limits of every key of a user in this tier; 0 means no limit (R-040)
+	RpmLimit int `json:"rpm_limit"`
+	TpmLimit int `json:"tpm_limit"`
 }
 
 type RewardPool struct {

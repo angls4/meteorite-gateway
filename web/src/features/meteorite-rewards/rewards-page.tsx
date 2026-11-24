@@ -47,6 +47,25 @@ function Bar(props: { value: number; label: string }) {
   )
 }
 
+function limitText(
+  limits: { rpm: number; tpm: number } | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string
+): string {
+  if (!limits || (limits.rpm === 0 && limits.tpm === 0)) {
+    return t('No limit per minute on your keys.')
+  }
+  const parts = []
+  if (limits.rpm > 0) {
+    parts.push(t('{{n}} requests', { n: tokens(limits.rpm) }))
+  }
+  if (limits.tpm > 0) {
+    parts.push(t('{{n}} tokens', { n: tokens(limits.tpm) }))
+  }
+  return t('Each key may use up to {{limits}} per minute.', {
+    limits: parts.join(' and '),
+  })
+}
+
 function TierCard(props: { me: MyRewards }) {
   const { t } = useTranslation()
   const { tier, next_tier: next, topup_total_usd: total } = props.me
@@ -85,6 +104,7 @@ function TierCard(props: { me: MyRewards }) {
         <p className='text-muted-foreground text-xs'>
           {t('The allowance resets every day at 00:00 UTC.')}
         </p>
+        <p className='text-sm'>{limitText(props.me.limits, t)}</p>
         {next ? (
           <p className='text-sm'>
             {t('Top up ${{amount}} more to reach {{tier}}: {{tokens}} tokens a day.', {

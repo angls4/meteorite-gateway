@@ -216,6 +216,8 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteRoute.POST("/topup", controller.MeteoriteRecordTopup)
 			meteoriteRoute.GET("/rewards", controller.MeteoriteUserRewards)
 			meteoriteRoute.GET("/user_data", controller.MeteoriteUserData)
+			meteoriteRoute.GET("/key_limits", controller.MeteoriteKeyLimits)
+			meteoriteRoute.PUT("/key_limits", controller.MeteoriteSetKeyLimits)
 		}
 		// meteorite: rewards of the signed-in user, on the gateway session (STAGE2-19, D-088)
 		meteoriteMe := apiRouter.Group("/meteorite/me")

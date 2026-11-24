@@ -226,6 +226,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/meteorite/me/free_key/switch": accessTokenSessionRule,
 	"GET /api/meteorite/rewards":             accessTokenSessionRule,
 	"GET /api/meteorite/user_data":           accessTokenSessionRule,
+	"GET /api/meteorite/key_limits":          accessTokenSessionRule,
+	"PUT /api/meteorite/key_limits":          accessTokenSessionRule,
 	"POST /api/meteorite/topup":              accessTokenSessionRule,
 	"GET /api/option/meteorite_prices":       accessTokenSessionRule,
 

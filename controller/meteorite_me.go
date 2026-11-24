@@ -44,6 +44,9 @@ func MeteoriteMe(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if tier, ok, err := model.MeteoriteTierOf(userId, time.Now().Unix()); err == nil && ok {
+		rewards["limits"] = gin.H{"rpm": tier.RpmLimit, "tpm": tier.TpmLimit}
+	}
 	rewards["email_verified"] = user.Email != ""
 	rewards["balance_usd"] = float64(user.Quota) / common.QuotaPerUnit
 	rewards["free_key"] = key
@@ -206,4 +209,38 @@ func roundOneDecimal(v float64) float64 {
 	var out float64
 	_, _ = fmt.Sscanf(fmt.Sprintf("%.1f", v), "%f", &out)
 	return out
+}
+
+// MeteoriteKeyLimits lists the keys that carry an override of the minute limits (R-040). Root only.
+func MeteoriteKeyLimits(c *gin.Context) {
+	tokens, err := model.MeteoriteKeysWithLimits()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	out := make([]gin.H, 0, len(tokens))
+	for _, t := range tokens {
+		out = append(out, gin.H{"token_id": t.Id, "user_id": t.UserId, "name": t.Name,
+			"kind": t.MeteoriteKind, "rpm_limit": t.RpmLimit, "tpm_limit": t.TpmLimit})
+	}
+	common.ApiSuccess(c, out)
+}
+
+// MeteoriteSetKeyLimits sets the override of one key; 0 for both clears it. Root only.
+func MeteoriteSetKeyLimits(c *gin.Context) {
+	var req struct {
+		TokenId  int `json:"token_id"`
+		RpmLimit int `json:"rpm_limit"`
+		TpmLimit int `json:"tpm_limit"`
+	}
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.TokenId <= 0 ||
+		req.RpmLimit < 0 || req.TpmLimit < 0 || req.RpmLimit > 1000000 || req.TpmLimit > 1000000000 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid limits"})
+		return
+	}
+	if err := model.MeteoriteSetKeyLimits(req.TokenId, req.RpmLimit, req.TpmLimit); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"token_id": req.TokenId})
 }

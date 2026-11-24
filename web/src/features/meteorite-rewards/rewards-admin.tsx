@@ -90,7 +90,7 @@ function TiersEditor(props: { initial: RewardTier[] }) {
     <section className='space-y-3'>
       <h3 className='font-medium'>{t('Tiers')}</h3>
       <p className='text-muted-foreground text-sm'>
-        {t('A tier follows the top-ups of the last 30 days. The daily allowance resets at 00:00 UTC.')}
+        {t('A tier follows the top-ups of the last 30 days. The daily allowance resets at 00:00 UTC. The limits per minute apply to every key of a user in the tier; 0 means no limit.')}
       </p>
       <div className='overflow-x-auto'>
         <table className='w-full text-sm'>
@@ -99,6 +99,8 @@ function TiersEditor(props: { initial: RewardTier[] }) {
               <th className='py-2 pr-3 font-medium'>{t('Name')}</th>
               <th className='py-2 pr-3 font-medium'>{t('Top-ups from (USD)')}</th>
               <th className='py-2 pr-3 font-medium'>{t('Daily tokens')}</th>
+              <th className='py-2 pr-3 font-medium'>{t('Requests per minute')}</th>
+              <th className='py-2 pr-3 font-medium'>{t('Tokens per minute')}</th>
               <th />
             </tr>
           </thead>
@@ -132,6 +134,28 @@ function TiersEditor(props: { initial: RewardTier[] }) {
                     }
                   />
                 </td>
+                <td className='py-1 pr-3'>
+                  <Input
+                    aria-label={t('Requests per minute')}
+                    inputMode='numeric'
+                    placeholder='0'
+                    value={String(tier.rpm_limit ?? 0)}
+                    onChange={(e) =>
+                      patch(i, { rpm_limit: Math.max(0, Math.round(num(e.target.value))) })
+                    }
+                  />
+                </td>
+                <td className='py-1 pr-3'>
+                  <Input
+                    aria-label={t('Tokens per minute')}
+                    inputMode='numeric'
+                    placeholder='0'
+                    value={String(tier.tpm_limit ?? 0)}
+                    onChange={(e) =>
+                      patch(i, { tpm_limit: Math.max(0, Math.round(num(e.target.value))) })
+                    }
+                  />
+                </td>
                 <td className='py-1'>
                   <Button
                     variant='ghost'
@@ -157,6 +181,8 @@ function TiersEditor(props: { initial: RewardTier[] }) {
                 name: `T${tiers.length}`,
                 min_topup_usd: 0,
                 daily_tokens: 0,
+                rpm_limit: 0,
+                tpm_limit: 0,
               },
             ])
           }
@@ -341,6 +367,124 @@ function NumberOption(props: {
   )
 }
 
+type KeyLimit = {
+  token_id: number
+  user_id: number
+  name: string
+  kind: string
+  rpm_limit: number
+  tpm_limit: number
+}
+
+// meteorite: the override of the limits per minute for one key (R-040); 0 and 0 clears it.
+function KeyLimits() {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const list = useQuery({
+    queryKey: ['meteorite-key-limits'],
+    queryFn: async () => {
+      const res = await api.get<{ success: boolean; message?: string; data: KeyLimit[] | null }>(
+        '/api/meteorite/key_limits'
+      )
+      if (!res.data.success) throw new Error(res.data.message)
+      return res.data.data ?? []
+    },
+    refetchOnWindowFocus: false,
+  })
+  const [form, setForm] = useState({ token: '', rpm: '0', tpm: '0' })
+  const save = useMutation({
+    mutationFn: async (v: { token_id: number; rpm_limit: number; tpm_limit: number }) => {
+      const res = await api.put<{ success: boolean; message?: string }>(
+        '/api/meteorite/key_limits',
+        v
+      )
+      if (!res.data.success) throw new Error(res.data.message)
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['meteorite-key-limits'] })
+      toast.success(t('Setting updated successfully'))
+    },
+    onError: (e: Error) => handleServerError(e, t('Failed to update setting')),
+  })
+  const submit = (token: number, rpm: number, tpm: number) =>
+    save.mutate({ token_id: token, rpm_limit: rpm, tpm_limit: tpm })
+  return (
+    <section className='space-y-3'>
+      <h3 className='font-medium'>{t('Limits of one key')}</h3>
+      <p className='text-muted-foreground text-sm'>
+        {t('An override replaces the default of the tier for that key. 0 and 0 clears it.')}
+      </p>
+      <div className='flex flex-wrap items-end gap-2'>
+        <label className='space-y-1 text-sm'>
+          <span>{t('Key ID')}</span>
+          <Input
+            inputMode='numeric'
+            value={form.token}
+            onChange={(e) => setForm({ ...form, token: e.target.value })}
+          />
+        </label>
+        <label className='space-y-1 text-sm'>
+          <span>{t('Requests per minute')}</span>
+          <Input
+            inputMode='numeric'
+            value={form.rpm}
+            onChange={(e) => setForm({ ...form, rpm: e.target.value })}
+          />
+        </label>
+        <label className='space-y-1 text-sm'>
+          <span>{t('Tokens per minute')}</span>
+          <Input
+            inputMode='numeric'
+            value={form.tpm}
+            onChange={(e) => setForm({ ...form, tpm: e.target.value })}
+          />
+        </label>
+        <Button
+          disabled={save.isPending}
+          onClick={() => {
+            const id = Math.round(num(form.token))
+            if (id <= 0) {
+              toast.error(t('Enter the ID of a key'))
+              return
+            }
+            submit(id, Math.max(0, Math.round(num(form.rpm))), Math.max(0, Math.round(num(form.tpm))))
+          }}
+        >
+          {t('Save')}
+        </Button>
+      </div>
+      {(list.data ?? []).length > 0 && (
+        <table className='w-full text-sm'>
+          <thead>
+            <tr className='text-muted-foreground border-b text-left'>
+              <th className='py-2 pr-3 font-medium'>{t('Key ID')}</th>
+              <th className='py-2 pr-3 font-medium'>{t('Name')}</th>
+              <th className='py-2 pr-3 font-medium'>{t('Requests per minute')}</th>
+              <th className='py-2 pr-3 font-medium'>{t('Tokens per minute')}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((k) => (
+              <tr key={k.token_id} className='border-b'>
+                <td className='py-2 pr-3 font-mono'>{k.token_id}</td>
+                <td className='py-2 pr-3'>{k.name}</td>
+                <td className='py-2 pr-3'>{k.rpm_limit}</td>
+                <td className='py-2 pr-3'>{k.tpm_limit}</td>
+                <td className='py-2'>
+                  <Button variant='ghost' size='sm' onClick={() => submit(k.token_id, 0, 0)}>
+                    {t('Clear')}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
 // meteorite: the admin settings of free tokens (STAGE2-17, D-088). They are gateway options, so
 // the next request uses a saved change.
 export function RewardsSettings() {
@@ -377,6 +521,7 @@ export function RewardsSettings() {
       </Alert>
       <TiersEditor initial={tiers} />
       <PoolsEditor initial={pools} tiers={tiers} models={modelNames} />
+      <KeyLimits />
       <NumberOption
         optionKey='MeteoriteFreeKeyRate'
         title={t('Free key rate limit')}

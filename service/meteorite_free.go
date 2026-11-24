@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/model"
@@ -48,34 +47,8 @@ func meteoriteFreeRefusal(status int, message string) *types.NewAPIError {
 		types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 }
 
-// A free key has its own rate limit, counted per minute and per key (R-039).
-var (
-	meteoriteFreeRates   = map[int]*[2]int64{} // token id -> {minute, count}
-	meteoriteFreeRatesMu sync.Mutex
-)
-
-func meteoriteFreeKeyAllowed(tokenId int, now int64) bool {
-	minute := now / 60
-	meteoriteFreeRatesMu.Lock()
-	defer meteoriteFreeRatesMu.Unlock()
-	entry := meteoriteFreeRates[tokenId]
-	if entry == nil || entry[0] != minute {
-		entry = &[2]int64{minute, 0}
-		meteoriteFreeRates[tokenId] = entry
-	}
-	if entry[1] >= int64(setting.MeteoriteFreeKeyRate()) {
-		return false
-	}
-	entry[1]++
-	return true
-}
-
 func newMeteoriteFreeBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preConsumedQuota int) (*BillingSession, *types.NewAPIError) {
 	now := time.Now().Unix()
-	if !meteoriteFreeKeyAllowed(relayInfo.TokenId, now) {
-		return nil, types.NewErrorWithStatusCode(errors.New("This free key is making too many requests. Try again in a minute."),
-			types.ErrorCodeAccessDenied, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
-	}
 	continueFromBalance := c.GetBool("meteorite_token_continue")
 	tier, ok, err := model.MeteoriteTierOf(relayInfo.UserId, now)
 	if err != nil {

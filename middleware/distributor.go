@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +40,12 @@ func Distribute() func(c *gin.Context) {
 				service.RecordRequestPolicyTermination(c, types.NewErrorWithStatusCode(errors.New("request rejected"), types.ErrorCodeInvalidRequest, c.Writer.Status(), types.ErrOptionWithSkipRetry()))
 			}
 		}()
+		// meteorite: limits of requests and billed tokens per minute for the key (R-040)
+		if ok, status, wait, message := service.MeteoriteKeyLimitCheck(c); !ok {
+			c.Header("Retry-After", strconv.Itoa(wait))
+			abortWithOpenAiMessage(c, status, message)
+			return
+		}
 		constraints := service.GetChannelConstraints(c)
 		constraints.AddFilter(taskdto.ChannelFilter{
 			Kind:        taskdto.FilterRequestPath,
