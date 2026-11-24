@@ -426,26 +426,6 @@ export function ApiKeysMutateDrawer({
 
               <FormField
                 control={form.control}
-                name='meteorite_pool_order'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Free pools for this key')}</FormLabel>
-                    <FormDescription>
-                      {t('This key uses your free tokens first.')}
-                    </FormDescription>
-                    <FormControl>
-                      <PoolOrderEditor
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
                 name='expired_time'
                 render={({ field }) => (
                   <FormItem>
@@ -624,6 +604,25 @@ export function ApiKeysMutateDrawer({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className='flex flex-col gap-4 pt-2'>
+                    <FormField
+                      control={form.control}
+                      name='meteorite_pool_order'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('Free pools for this key')}</FormLabel>
+                          <FormDescription>
+                            {t('This key uses your free tokens first.')}
+                          </FormDescription>
+                          <FormControl>
+                            <PoolOrderEditor
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <FormField
                       control={form.control}
                       name='model_limits'

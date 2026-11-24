@@ -100,9 +100,7 @@ export function PoolOrderEditor(props: {
       )}
       <p className='text-muted-foreground text-xs'>
         {chosen.length === 0
-          ? t(
-              'Nothing ticked: every pool you can use is tried, in the usual order.'
-            )
+          ? t('All pools of your tier (default)')
           : t(
               'Only the ticked pools are used. When one is used up, the next one is tried.'
             )}

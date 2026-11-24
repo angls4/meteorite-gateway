@@ -70,6 +70,15 @@ func meteoriteOutOfFreeMessage(acceptLanguage, modelName, exhausted string, now 
 	return fmt.Sprintf("Free tokens for today are used up. They reset at %s (WIB). To keep going, top up from USD 2 by QRIS or USD 1 by crypto, or turn on \"continue from balance\" for this key: %s", reset.Format("15:04"), url)
 }
 
+// meteoriteNotCoveredMessage is the 402 for a model that no pool of a continue-off key covers (R-046).
+func meteoriteNotCoveredMessage(acceptLanguage, modelName string) string {
+	url := strings.TrimRight(system_setting.ServerAddress, "/") + "/keys"
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "id") {
+		return fmt.Sprintf("%s tidak termasuk token gratis. Nyalakan 'lanjut pakai saldo' untuk kunci ini: %s", modelName, url)
+	}
+	return fmt.Sprintf("%s is not covered by free tokens. Turn on 'continue from balance' for this key: %s", modelName, url)
+}
+
 func meteoriteFreeRefusal(status int, message string) *types.NewAPIError {
 	return types.NewErrorWithStatusCode(errors.New(message), types.ErrorCodeInsufficientUserQuota, status,
 		types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
@@ -88,9 +97,14 @@ func newMeteoriteFreeBillingSession(c *gin.Context, relayInfo *relaycommon.Relay
 	}
 	pools = setting.OrderPools(pools, c.GetString("meteorite_pool_order"))
 	if len(pools) == 0 {
-		// No free tokens apply to this model for this key: it is billed from the balance.
-		c.Set("meteorite_free_fallback", true)
-		return NewBillingSession(c, relayInfo, preConsumedQuota)
+		if continueFromBalance {
+			// No free tokens apply to this model for this key and the key may use the balance.
+			c.Set("meteorite_free_fallback", true)
+			return NewBillingSession(c, relayInfo, preConsumedQuota)
+		}
+		// UX ledger R-046: with continue off the balance is never charged.
+		return nil, meteoriteFreeRefusal(http.StatusPaymentRequired,
+			meteoriteNotCoveredMessage(c.GetHeader("Accept-Language"), relayInfo.GetBillingModelName()))
 	}
 	est := int64(max(1, relayInfo.GetEstimatePromptTokens()))
 	res, exhausted, err := model.MeteoriteFreeReserve(relayInfo.UserId, tier.DailyTokens, pools, est, now)
