@@ -20,6 +20,7 @@ import { useLocation } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { isMeteoriteHiddenForRole } from '@/components/layout/lib/meteorite-user-routes'
 import { resolveSidebarView } from '@/components/layout/lib/sidebar-view-registry'
 import type {
   NavGroup,
@@ -64,8 +65,12 @@ export function useSidebarView(): ResolvedSidebarView {
     return configFilteredRoot
       .filter((group) => (group.id === 'admin' ? isAdmin : true))
       .map((group) => {
+        // meteorite: hide the pages users may not open (R-048) from the menu
+        // and the command menu, which both read these groups.
         const items = group.items.filter(
-          (item) => item.requiredRole === undefined || role >= item.requiredRole
+          (item) =>
+            (item.requiredRole === undefined || role >= item.requiredRole) &&
+            !(item.url && isMeteoriteHiddenForRole(role, item.url))
         )
         return items.length === group.items.length ? group : { ...group, items }
       })
