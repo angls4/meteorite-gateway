@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -51,4 +52,15 @@ func MeteoriteRoutersFailed(c *gin.Context, info *relaycommon.RelayInfo, err *ty
 	c.Header("Retry-After", strconv.Itoa(int(model.MeteoriteCooldown.Seconds())))
 	message := MeteoriteRoutersFailedMessage(c.GetHeader("Accept-Language"), info.OriginModelName, tries)
 	return types.NewErrorWithStatusCode(errors.New(message), err.GetErrorCode(), http.StatusServiceUnavailable, types.ErrOptionWithSkipRetry())
+}
+
+// MeteoriteKeyInvalidMessage is the text of the 401 for a key the gateway does not accept (R-079):
+// what failed, how to fix it and where. It says "key", the word the dashboard uses, and keeps the
+// same text for an unknown, revoked or inactive key so the reply tells nothing about which.
+func MeteoriteKeyInvalidMessage(acceptLanguage string) string {
+	url := strings.TrimRight(system_setting.ServerAddress, "/") + "/keys"
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "id") {
+		return "Kunci API tidak dikenal, sudah dicabut, atau tidak aktif. Buat kunci baru lalu ganti di tool kamu: " + url
+	}
+	return "This API key is not recognised, was revoked or is not active. Create a new key and put it in your tool: " + url
 }

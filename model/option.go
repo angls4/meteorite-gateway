@@ -160,6 +160,7 @@ func InitOptionMap() {
 	common.OptionMap["MeteoriteFreeKeyRate"] = strconv.Itoa(setting.MeteoriteFreeKeyRate())     // meteorite: requests per minute of a free key (R-039)
 	common.OptionMap["MeteoriteSignupsPerDay"] = strconv.Itoa(setting.MeteoriteSignupsPerDay()) // meteorite: sign-ups per source address per day (R-029)
 	common.OptionMap["MeteoriteSourcePrice"] = ratio_setting.SourcePrice2JSONString()           // meteorite: source price per model from the price sync (D-072)
+	common.OptionMap["MeteoriteSourcePriceMeta"] = ratio_setting.SourcePriceMeta2JSONString()   // meteorite: maker, page and date of each source price (R-059)
 	common.OptionMap["ModelPrice"] = ratio_setting.ModelPrice2JSONString()
 	common.OptionMap["CacheRatio"] = ratio_setting.CacheRatio2JSONString()
 	common.OptionMap["CreateCacheRatio"] = ratio_setting.CreateCacheRatio2JSONString()
@@ -686,6 +687,8 @@ func updateOptionMap(key string, value string) (err error) {
 		err = setting.UpdateMeteoriteSignupsPerDay(value)
 	case "MeteoriteSourcePrice": // meteorite: see setting/ratio_setting/meteorite_source.go
 		err = ratio_setting.UpdateSourcePriceByJSONString(value)
+	case "MeteoriteSourcePriceMeta": // meteorite: R-059
+		err = ratio_setting.UpdateSourcePriceMetaByJSONString(value)
 	case "GroupRatio":
 		err = ratio_setting.UpdateGroupRatioByJSONString(value)
 	case "GroupGroupRatio":

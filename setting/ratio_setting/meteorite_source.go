@@ -88,3 +88,69 @@ func sourceCreateCacheRatio(name string) (float64, bool) {
 	}
 	return p.CreateCache / p.Input, true
 }
+
+// MeteoriteSourcePrice returns a model's source price, the official price from the catalog, for
+// figures shown next to a charge such as the saving on a usage row (R-077). meteorite: R-077
+func MeteoriteSourcePrice(name string) (SourcePrice, bool) {
+	return getSourcePrice(name)
+}
+
+// SourcePriceMeta says where a model's source price comes from: the maker, the maker's own price
+// page and the day the catalog last checked it, shown beside every "−{pct}% vs official" (R-059).
+// meteorite: R-059
+type SourcePriceMeta struct {
+	Vendor    string `json:"vendor"`
+	SourceURL string `json:"source_url,omitempty"`
+	AsOf      string `json:"as_of,omitempty"`
+}
+
+var (
+	sourcePriceMeta   = map[string]SourcePriceMeta{}
+	sourcePriceMetaMu sync.RWMutex
+)
+
+func UpdateSourcePriceMetaByJSONString(jsonStr string) error {
+	parsed := map[string]SourcePriceMeta{}
+	if jsonStr != "" {
+		if err := common.UnmarshalJsonStr(jsonStr, &parsed); err != nil {
+			return err
+		}
+	}
+	sourcePriceMetaMu.Lock()
+	sourcePriceMeta = parsed
+	sourcePriceMetaMu.Unlock()
+	return nil
+}
+
+func SourcePriceMeta2JSONString() string {
+	sourcePriceMetaMu.RLock()
+	defer sourcePriceMetaMu.RUnlock()
+	data, err := common.Marshal(sourcePriceMeta)
+	if err != nil {
+		return "{}"
+	}
+	return string(data)
+}
+
+// MeteoriteOfficialPrices lists every model with a source price, with its source, for the
+// public model list.
+func MeteoriteOfficialPrices() map[string]struct {
+	SourcePrice
+	SourcePriceMeta
+} {
+	sourcePricesMu.RLock()
+	defer sourcePricesMu.RUnlock()
+	sourcePriceMetaMu.RLock()
+	defer sourcePriceMetaMu.RUnlock()
+	out := make(map[string]struct {
+		SourcePrice
+		SourcePriceMeta
+	}, len(sourcePrices))
+	for name, p := range sourcePrices {
+		out[name] = struct {
+			SourcePrice
+			SourcePriceMeta
+		}{p, sourcePriceMeta[name]}
+	}
+	return out
+}

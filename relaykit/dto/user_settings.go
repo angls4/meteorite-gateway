@@ -18,6 +18,11 @@ type UserSetting struct {
 	SidebarModules                   string  `json:"sidebar_modules,omitempty"`                      // SidebarModules 左侧边栏模块配置
 	BillingPreference                string  `json:"billing_preference,omitempty"`                   // BillingPreference 扣费策略（订阅/钱包）
 	Language                         string  `json:"language,omitempty"`                             // Language 用户语言偏好 (zh, en)
+	// meteorite: email choices and time zone of a user (SettingsScreen); unset means not opted in
+	// and the default time zone (WIB).
+	MeteoriteEmailNews       bool   `json:"meteorite_email_news,omitempty"`
+	MeteoriteEmailPromotions bool   `json:"meteorite_email_promotions,omitempty"`
+	MeteoriteTimeZone        string `json:"meteorite_time_zone,omitempty"`
 }
 
 var (

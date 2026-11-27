@@ -582,8 +582,9 @@ func TokenAuth() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, http.StatusInternalServerError,
 					common.TranslateMessage(c, i18n.MsgDatabaseError))
 			} else {
+				// meteorite: R-079, the key error says what to do, in Indonesian or English
 				abortWithOpenAiMessage(c, http.StatusUnauthorized,
-					common.TranslateMessage(c, i18n.MsgTokenInvalid))
+					service.MeteoriteKeyInvalidMessage(c.GetHeader("Accept-Language")))
 			}
 			return
 		}

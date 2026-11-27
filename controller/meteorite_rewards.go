@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"cmp"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -93,6 +95,30 @@ func meteoriteRewardsOf(userId int) (gin.H, error) {
 		out["pools"] = pools
 		out["next_tier"] = meteoriteNextTier(tier)
 	}
+	// meteorite: the whole tier ladder and the pools that open at a higher tier, for the rewards
+	// page (RewardsScreen): every tier with its tokens a day, and each locked pool with the lowest
+	// tier that opens it.
+	tiers := meteoriteTiers()
+	slices.SortFunc(tiers, func(a, b setting.RewardTier) int { return cmp.Compare(a.MinTopupUSD, b.MinTopupUSD) })
+	ladder := make([]gin.H, 0, len(tiers))
+	for _, t := range tiers {
+		ladder = append(ladder, gin.H{"id": t.ID, "name": t.Name, "min_topup_usd": t.MinTopupUSD, "daily_tokens": t.DailyTokens})
+	}
+	out["tiers"] = ladder
+	locked := []gin.H{}
+	for _, p := range setting.MeteoriteRewardPools() {
+		if ok && slices.Contains(p.TierIDs, tier.ID) {
+			continue
+		}
+		for _, t := range tiers {
+			if slices.Contains(p.TierIDs, t.ID) && (!ok || t.MinTopupUSD > tier.MinTopupUSD) {
+				locked = append(locked, gin.H{"id": p.ID, "name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens,
+					"models": p.Models, "opens_at_tier": t.Name})
+				break
+			}
+		}
+	}
+	out["locked_pools"] = locked
 	return out, nil
 }
 

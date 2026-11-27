@@ -231,9 +231,14 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteMe.POST("/free_key/ack", controller.MeteoriteMeAck)
 			meteoriteMe.GET("/usage", controller.MeteoriteMeUsage)
 			meteoriteMe.GET("/data", controller.MeteoriteMeData)
+			meteoriteMe.GET("/preferences", controller.MeteoriteMePrefs) // meteorite: SettingsScreen
+			meteoriteMe.PUT("/preferences", controller.MeteoriteMeSetPrefs)
+			meteoriteMe.GET("/export", middleware.CriticalRateLimit(), controller.MeteoriteMeExport)
 		}
 		// meteorite: public pool levels with no personal data (STAGE2-20)
 		apiRouter.GET("/meteorite/public/pools", controller.MeteoritePublicPools)
+		apiRouter.GET("/meteorite/public/model_prices", controller.MeteoritePublicModelPrices) // meteorite: R-056, R-059
+		apiRouter.GET("/meteorite/public/status", controller.MeteoritePublicStatus)            // meteorite: R-080
 
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())

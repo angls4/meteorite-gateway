@@ -218,8 +218,15 @@ func MeteoritePublicPools(c *gin.Context) {
 			"tokens_left": max(0, p.SizeTokens-used), "models": p.Models,
 		})
 	}
+	// meteorite: the tier ladder for Home and Docs (R-060, R-083): names, thresholds, free tokens a
+	// day and the minute limit, straight from the admin settings so no page hard-codes them.
+	tiers := []gin.H{}
+	for _, t := range meteoriteTiers() {
+		tiers = append(tiers, gin.H{"name": t.Name, "min_topup_usd": t.MinTopupUSD,
+			"daily_tokens": t.DailyTokens, "rpm_limit": t.RpmLimit})
+	}
 	c.Header("Cache-Control", "public, max-age=30")
-	c.JSON(http.StatusOK, gin.H{"pools": pools})
+	c.JSON(http.StatusOK, gin.H{"pools": pools, "tiers": tiers})
 }
 
 func roundOneDecimal(v float64) float64 {
