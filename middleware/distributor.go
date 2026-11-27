@@ -166,7 +166,9 @@ func noAvailableChannelMessage(c *gin.Context, group, modelName string) string {
 		logger.LogWarn(c, common.LogText("task_plugin subsystem=distribution event=no_available_channel group=%q model=%q plugins=%q reason=no_eligible_channel", group, modelName, strings.Join(keys, ",")))
 		return i18n.T(c, i18n.MsgDistributorNoAvailableChannelTaskPlugin, map[string]any{"Group": group, "Model": modelName})
 	}
-	return i18n.T(c, i18n.MsgDistributorNoAvailableChannel, map[string]any{"Group": group, "Model": modelName})
+	// meteorite: R-079 and D-048, the meteorite message names no group
+	c.Header("Retry-After", strconv.Itoa(int(model.MeteoriteCooldown.Seconds())))
+	return service.MeteoriteRoutersFailedMessage(c.GetHeader("Accept-Language"), modelName, 0)
 }
 
 func channelMatchesExpectedTaskPlugin(c *gin.Context, channel *model.Channel, expected string) bool {

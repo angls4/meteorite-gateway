@@ -29,6 +29,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 @import './theme.css';
 @import './theme-presets.css';
+/* meteorite: the Observatory tokens (D-107 v2) */
+@import './meteorite.css';
 
 @layer base {
   :root {

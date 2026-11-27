@@ -24,15 +24,20 @@
           theme = localStorage.getItem('newapi:theme:v1:mode') || 'system'
         } catch (e) {}
         if (theme !== 'dark' && theme !== 'light') {
-          theme = window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light'
+          // meteorite: Night unless the system asks for light
+          theme = window.matchMedia('(prefers-color-scheme: light)').matches
+            ? 'light'
+            : 'dark'
         }
         document.documentElement.classList.add(theme)
       })()
     </script>
     <!--umami-->
     <!--Google Analytics-->
+    <!-- meteorite: Observatory type, Instrument Sans and IBM Plex Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
   </head>
 
   <body>

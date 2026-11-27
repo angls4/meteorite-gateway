@@ -31,6 +31,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { MeteoriteOverview } from '@/features/meteorite-overview/meteorite-overview'
 import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -323,7 +324,8 @@ export function Dashboard() {
   const sectionActions = modelActions ?? flowActions
 
   if (activeSection === 'overview') {
-    return <OverviewDashboard />
+    // meteorite: users get the Observatory overview; admins keep new-api's
+    return isAdmin ? <OverviewDashboard /> : <MeteoriteOverview />
   }
 
   return (

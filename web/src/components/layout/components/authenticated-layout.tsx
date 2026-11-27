@@ -23,11 +23,13 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
 import { getCookie } from '@/lib/cookies'
+import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
+import { MeteoriteUserHeader } from './meteorite-user-header'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -36,17 +38,22 @@ type AuthenticatedLayoutProps = {
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   const signedIn = useAuthStore((s) => !!s.auth.user)
+  // meteorite: users get the Observatory top nav and no sidebar (R-048)
+  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
   // Unmount pages on sign-out, otherwise their queries refetch and toast "Session expired!" / "invalid access token"
   if (!signedIn) return null
 
   return (
     <LayoutProvider>
       <SearchProvider>
-        <SidebarProvider defaultOpen={defaultOpen} className='flex-col'>
+        <SidebarProvider
+          defaultOpen={defaultOpen}
+          className={cn('flex-col', !isAdmin && '[--app-header-height:4rem]')}
+        >
           <SkipToMain />
-          <AppHeader />
+          {isAdmin ? <AppHeader /> : <MeteoriteUserHeader />}
           <div className='flex min-h-0 w-full flex-1'>
-            <AppSidebar />
+            {isAdmin && <AppSidebar />}
             <SidebarInset
               className={cn(
                 '@container/content',

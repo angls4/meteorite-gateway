@@ -1,0 +1,171 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* meteorite: the meteorite.run Observatory design system (D-107 v2), mapped
+ * onto the shadcn variables of theme.css. Imported after theme-presets.css so
+ * these values win over the default palette. Night (.dark) and Day (:root)
+ * use the same names; the values come from the design system's tokens.json.
+ *
+ * Mapping, in short:
+ *   primary            accent, the one action colour (orange); never text
+ *   ring               focus
+ *   destructive        fail, the only red
+ *   success            pass (cyan)
+ *   warning            warn (Degraded, used up)
+ *   card / popover     bg-raised; muted / secondary: bg-sunken
+ *   border             line (hairlines); input: line-strong (controls, 3:1)
+ *   chart-*            heat inks and pass, graphics only
+ */
+
+@theme inline {
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: var(--mt-ink);
+  --color-ink-muted: var(--mt-ink-muted);
+  --color-bg-raised: var(--mt-bg-raised);
+  --color-bg-sunken: var(--mt-bg-sunken);
+  --color-line: var(--mt-line);
+  --color-line-strong: var(--mt-line-strong);
+  --color-accent-text: var(--mt-accent-text);
+  --color-pass: var(--mt-pass);
+  --color-fail: var(--mt-fail);
+  --color-fail-text: var(--mt-fail-text);
+  --color-warn: var(--mt-warn);
+  --color-heat-1: #ffd2a8;
+  --color-heat-2: #f28c4e;
+  --color-heat-3: #b8462a;
+
+  /* Small radii: badges and marks 2px, controls 4px, cards 8px. No pills. */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --radius-4xl: 8px;
+}
+
+:root {
+  --radius: 8px;
+  --font-ui-sans: 'Instrument Sans', system-ui, sans-serif;
+  --font-body: var(--font-ui-sans);
+
+  /* Day */
+  --mt-bg: #eef1f5;
+  --mt-bg-raised: #ffffff;
+  --mt-bg-sunken: #e2e7ee;
+  --mt-line: #d3dae4;
+  --mt-line-strong: #6f7c8f;
+  --mt-ink: #111a26;
+  --mt-ink-muted: #4b586a;
+  --mt-accent: #f28c4e;
+  --mt-accent-hover: #e57a3a;
+  --mt-on-accent: #1a1109;
+  --mt-accent-text: #a94710;
+  --mt-focus: #111a26;
+  --mt-pass: #0b6b74;
+  --mt-fail: #c62f36;
+  --mt-fail-text: #b3261e;
+  --mt-warn: #835c00;
+  --mt-edge-accent: 0 2px 0 #b8591f;
+  --mt-edge-surface: 0 2px 0 #c5cdd8;
+
+  --background: var(--mt-bg);
+  --foreground: var(--mt-ink);
+  --card: var(--mt-bg-raised);
+  --card-foreground: var(--mt-ink);
+  --popover: var(--mt-bg-raised);
+  --popover-foreground: var(--mt-ink);
+  --primary: var(--mt-accent);
+  --primary-foreground: var(--mt-on-accent);
+  --secondary: var(--mt-bg-sunken);
+  --secondary-foreground: var(--mt-ink);
+  --muted: var(--mt-bg-sunken);
+  --muted-foreground: var(--mt-ink-muted);
+  --accent: var(--mt-bg-sunken);
+  --accent-foreground: var(--mt-ink);
+  --destructive: var(--mt-fail);
+  --destructive-foreground: #ffffff;
+  --success: var(--mt-pass);
+  --success-foreground: #ffffff;
+  --warning: var(--mt-warn);
+  --warning-foreground: #ffffff;
+  --info: var(--mt-line-strong);
+  --info-foreground: #ffffff;
+  --neutral: var(--mt-line-strong);
+  --neutral-foreground: #ffffff;
+  --border: var(--mt-line);
+  --input: var(--mt-line-strong);
+  --ring: var(--mt-focus);
+  --chart-1: #f28c4e;
+  --chart-2: var(--mt-pass);
+  --chart-3: #b8462a;
+  --chart-4: var(--mt-line-strong);
+  --chart-5: #ffd2a8;
+  --overview-accent-1: #f28c4e;
+  --overview-accent-2: var(--mt-pass);
+  --overview-accent-3: var(--mt-line-strong);
+  --sidebar: var(--mt-bg);
+  --sidebar-foreground: var(--mt-ink);
+  --sidebar-primary: var(--mt-accent);
+  --sidebar-primary-foreground: var(--mt-on-accent);
+  --sidebar-accent: var(--mt-bg-raised);
+  --sidebar-accent-foreground: var(--mt-ink);
+  --sidebar-border: var(--mt-line);
+  --sidebar-ring: var(--mt-focus);
+  --skeleton-base: var(--mt-bg-sunken);
+  --skeleton-highlight: var(--mt-bg-raised);
+  --table-row: var(--mt-bg-raised);
+  --table-header: var(--mt-bg-raised);
+  --table-header-hover: var(--mt-bg-sunken);
+}
+
+.dark {
+  /* Night, the first theme */
+  --mt-bg: #0e141d;
+  --mt-bg-raised: #161e2a;
+  --mt-bg-sunken: #0a0f16;
+  --mt-line: #243042;
+  --mt-line-strong: #5e6e87;
+  --mt-ink: #e6ebf2;
+  --mt-ink-muted: #97a3b6;
+  --mt-accent: #f28c4e;
+  --mt-accent-hover: #e57a3a;
+  --mt-on-accent: #1a1109;
+  --mt-accent-text: #f5a26f;
+  --mt-focus: #f5a26f;
+  --mt-pass: #4fc3c9;
+  --mt-fail: #c62f36;
+  --mt-fail-text: #ff8f8a;
+  --mt-warn: #e8c35a;
+  --mt-edge-accent: 0 2px 0 #9c4a1a;
+  --mt-edge-surface: 0 2px 0 #05080c;
+
+  --success-foreground: #0a0f16;
+  --warning-foreground: #0a0f16;
+  --info-foreground: #e6ebf2;
+  --neutral-foreground: #e6ebf2;
+  --chart-5: #ffd2a8;
+}
+
+/* Figures in mono with digits that line up. */
+.mt-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
