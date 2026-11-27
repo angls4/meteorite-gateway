@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { AuthenticatedLayout } from '@/components/layout'
+import { isMeteoriteHiddenForRole } from '@/components/layout/lib/meteorite-user-routes'
 import { resolveAuthentication } from '@/lib/auth-session'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -37,6 +38,12 @@ export const Route = createFileRoute('/_authenticated')({
         to: '/sign-in',
         search: { redirect: location.href },
       })
+    }
+
+    // meteorite: pages hidden from users (R-048) go to the Overview, whatever
+    // the URL says. Admins are never redirected here.
+    if (isMeteoriteHiddenForRole(auth.user.role, location.pathname)) {
+      throw redirect({ to: '/dashboard' })
     }
   },
   component: AuthenticatedLayout,

@@ -22,10 +22,12 @@ import {
   CardStaggerItem,
 } from '@/components/page-transition'
 import { useStatus } from '@/hooks/use-status'
+import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
 import { LanguagePreferencesCard } from './components/language-preferences-card'
+import { MeteoriteSettings } from './components/meteorite-settings'
 import { ProfileHeader } from './components/profile-header'
 import { ProfileSettingsCard } from './components/profile-settings-card'
 import { SidebarModulesCard } from './components/sidebar-modules-card'
@@ -35,6 +37,19 @@ export function Profile() {
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
   const permissions = useAuthStore((s) => s.auth.user?.permissions)
+  const role = useAuthStore((s) => s.auth.user?.role)
+
+  // meteorite: users get the Observatory settings screen; admins keep the
+  // gateway's profile page below (R-048).
+  if ((role ?? 0) < ROLE.ADMIN) {
+    return (
+      <MeteoriteSettings
+        profile={profile}
+        loading={loading}
+        onProfileUpdate={refreshProfile}
+      />
+    )
+  }
 
   const checkinEnabled = status?.checkin_enabled === true
   const turnstileEnabled = !!(
