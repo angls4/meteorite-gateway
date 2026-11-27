@@ -27,7 +27,9 @@ import { useMediaQuery } from '@/hooks'
 import { toIntlLocale } from '@/i18n/languages'
 import { getUserGroups } from '@/lib/api'
 import { getCurrencyDisplay } from '@/lib/currency'
+import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { API_KEY_STATUSES } from '../constants'
@@ -67,6 +69,22 @@ function useGroupRatios(): Record<string, number | string> {
   return data ?? EMPTY_GROUP_RATIOS
 }
 
+// meteorite: non-admin users see the Observatory keys table (ApiKeysScreen):
+// no select-all, group, quota, model or IP columns (D-048). Admins keep all.
+const METEORITE_USER_HIDDEN_COLUMN_IDS = new Set([
+  'select',
+  'quota',
+  'group',
+  'model_limits',
+  'allow_ips',
+  'expired_time',
+])
+
+function columnKey(column: ColumnDef<ApiKey>): string {
+  if (column.id) return column.id
+  return 'accessorKey' in column ? String(column.accessorKey) : ''
+}
+
 export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
@@ -76,8 +94,9 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const justNowLabel = t('Just now')
-  return useMemo<ColumnDef<ApiKey>[]>(
-    () => [
+  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
+  return useMemo<ColumnDef<ApiKey>[]>(() => {
+    const columns: ColumnDef<ApiKey>[] = [
       {
         id: 'select',
         header: ({ table }) => (
@@ -232,7 +251,36 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => <DataTableRowActions row={row} />,
         meta: { pinned: 'right' as const },
       },
-    ],
-    [t, quotaUnit, now, groupRatios, shouldReduceMotion, locale, justNowLabel]
-  )
+    ]
+    if (isAdmin) return columns
+    // meteorite: users get the Observatory columns; the continue switch is a word.
+    const continueColumn: ColumnDef<ApiKey> = {
+      id: 'meteorite_continue',
+      header: t('Continue from balance'),
+      cell: ({ row }) => (
+        <span className='text-muted-foreground text-sm'>
+          {row.original.meteorite_continue ? t('Yes') : t('No')}
+        </span>
+      ),
+      enableSorting: false,
+      size: 180,
+      meta: { mobileHidden: true },
+    }
+    return columns
+      .filter(
+        (column) => !METEORITE_USER_HIDDEN_COLUMN_IDS.has(columnKey(column))
+      )
+      .flatMap((column) =>
+        columnKey(column) === 'status' ? [column, continueColumn] : [column]
+      )
+  }, [
+    t,
+    quotaUnit,
+    now,
+    groupRatios,
+    shouldReduceMotion,
+    locale,
+    justNowLabel,
+    isAdmin,
+  ])
 }
