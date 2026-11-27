@@ -21,6 +21,7 @@ import { useMemo } from 'react'
 import type { NavGroup, NavItem } from '@/components/layout/types'
 import { useStatus } from '@/hooks/use-status'
 import { useAuthStore } from '@/stores/auth-store'
+import { isMeteoriteHiddenForRole } from '@/components/layout/lib/meteorite-user-routes'
 
 type SidebarSectionConfig = {
   enabled: boolean
@@ -332,5 +333,7 @@ export function useIsSidebarModuleVisible(url: string): boolean {
       ? null
       : parseUserSidebarConfig(auth?.user?.sidebar_modules)
 
+  // meteorite: pages hidden from this role also drop out of menus (profile menu, mobile drawer)
+  if (isMeteoriteHiddenForRole(auth?.user?.role, url)) return false
   return isModuleEnabled(url, adminConfig, userConfig)
 }

@@ -22,6 +22,12 @@ export default defineConfig(({ envMode }) => {
       { target: serverUrl, changeOrigin: true },
     ])
   ) as Record<string, { target: string; changeOrigin: boolean }>
+  // meteorite: the verification backend's public API (verdicts per model), which the
+  // Worker serves from the same origin in production.
+  devProxy['/public'] = {
+    target: process.env.VITE_METEORITE_BACKEND_URL || 'http://localhost:8000',
+    changeOrigin: true,
+  }
 
   return {
     plugins: [pluginReact(), pluginTailwindcss({ optimize: false })],

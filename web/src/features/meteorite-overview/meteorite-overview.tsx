@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { getApiKeys } from '@/features/keys/api'
 import { useMyRewards } from '@/features/meteorite-rewards/api'
+import { applyPendingNewsOptIn } from '@/features/profile/lib/meteorite-news-opt-in'
 import { useStatus } from '@/hooks/use-status'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency } from '@/lib/currency'
@@ -64,6 +65,10 @@ export function MeteoriteOverview() {
   const { status } = useStatus()
   const rewards = useMyRewards()
   const now = useNow(30 * 1000)
+
+  useEffect(() => {
+    void applyPendingNewsOptIn().catch(() => undefined)
+  }, [])
 
   const keysQuery = useQuery({
     queryKey: ['meteorite', 'overview', 'keys'],
@@ -364,8 +369,15 @@ export function MeteoriteOverview() {
   )
 }
 
-function Quickstart({ baseUrl }: { baseUrl: string }) {
+export function Quickstart({
+  baseUrl,
+  model,
+}: {
+  baseUrl: string
+  model?: string
+}) {
   const { t } = useTranslation()
+  const modelName = model || '[model]'
   const key = t('[your key]')
   const tabs = [
     {
@@ -379,19 +391,19 @@ function Quickstart({ baseUrl }: { baseUrl: string }) {
     {
       id: 'openai',
       label: 'OpenAI SDK',
-      code: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${baseUrl}/v1",\n    api_key="${key}",\n)\nreply = client.chat.completions.create(\n    model="[model]",\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(reply.choices[0].message.content)`,
+      code: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${baseUrl}/v1",\n    api_key="${key}",\n)\nreply = client.chat.completions.create(\n    model="${modelName}",\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(reply.choices[0].message.content)`,
       check: t('Run the script. If the answer prints, the key works.'),
     },
     {
       id: 'anthropic',
       label: 'Anthropic SDK',
-      code: `import anthropic\n\nclient = anthropic.Anthropic(\n    base_url="${baseUrl}",\n    api_key="${key}",\n)\nreply = client.messages.create(\n    model="[model]",\n    max_tokens=256,\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(reply.content[0].text)`,
+      code: `import anthropic\n\nclient = anthropic.Anthropic(\n    base_url="${baseUrl}",\n    api_key="${key}",\n)\nreply = client.messages.create(\n    model="${modelName}",\n    max_tokens=256,\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(reply.content[0].text)`,
       check: t('Run the script. If the answer prints, the key works.'),
     },
     {
       id: 'curl',
       label: 'curl',
-      code: `curl ${baseUrl}/v1/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "[model]", "messages": [{"role": "user", "content": "Hello"}]}'`,
+      code: `curl ${baseUrl}/v1/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${modelName}", "messages": [{"role": "user", "content": "Hello"}]}'`,
       check: t('If the response contains choices, the key works.'),
     },
   ]

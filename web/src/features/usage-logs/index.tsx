@@ -25,8 +25,11 @@ import type { NavGroup } from '@/components/layout/types'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CacheStatsDialog } from '@/features/system-settings/general/channel-affinity/cache-stats-dialog'
 import { useSidebarConfig } from '@/hooks/use-sidebar-config'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { UserInfoDialog } from './components/dialogs/user-info-dialog'
+import { MeteoriteUsage } from './components/meteorite-usage'
 import {
   type LogsViewScope,
   UsageLogsProvider,
@@ -186,6 +189,9 @@ function UsageLogsContent() {
 }
 
 export function UsageLogs() {
+  // meteorite: users get the Observatory usage page (UsageScreen); admins keep new-api's logs
+  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
+  if (!isAdmin) return <MeteoriteUsage />
   return (
     <UsageLogsProvider>
       <UsageLogsContent />

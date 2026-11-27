@@ -54,6 +54,7 @@ import {
   getAffiliateCode,
   saveAffiliateCode,
 } from '@/features/auth/lib/storage'
+import { METEORITE_NEWS_OPT_IN_KEY } from '@/features/profile/lib/meteorite-news-opt-in'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
@@ -70,6 +71,7 @@ export function SignUpForm({
   const [agreedToLegal, setAgreedToLegal] = useState(false)
   // meteorite: a second, separate consent: account data is processed on servers in the United States.
   const [agreedToUsProcessing, setAgreedToUsProcessing] = useState(false)
+  const [newsOptIn, setNewsOptIn] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
@@ -423,6 +425,26 @@ export function SignUpForm({
             )}{' '}
             {t('Required.')}
           </span>
+        </label>
+
+        {/* meteorite: news opt-in (R-032), unticked; it is sent to the account's preferences
+            after the first sign-in, so the register request stays as it is */}
+        <label className='flex items-start gap-3 text-sm leading-5'>
+          <Checkbox
+            checked={newsOptIn}
+            onCheckedChange={(value) => {
+              const on = value === true
+              setNewsOptIn(on)
+              try {
+                if (on) localStorage.setItem(METEORITE_NEWS_OPT_IN_KEY, '1')
+                else localStorage.removeItem(METEORITE_NEWS_OPT_IN_KEY)
+              } catch {
+                // storage may be off; the user can still opt in under Settings
+              }
+            }}
+            className='mt-0.5'
+          />
+          <span>{t('Email me about news and new free pools')}</span>
         </label>
 
         {/* Submit Button: the one orange button on sign-up */}

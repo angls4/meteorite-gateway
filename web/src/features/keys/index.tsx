@@ -20,14 +20,19 @@ import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { MigrationBanner } from '@/features/meteorite-rewards/rewards-page'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { ApiKeysDialogs } from './components/api-keys-dialogs'
 import { ApiKeysPrimaryButtons } from './components/api-keys-primary-buttons'
 import { ApiKeysProvider } from './components/api-keys-provider'
 import { ApiKeysTable } from './components/api-keys-table'
+import { MeteoriteKeysList } from './components/meteorite-keys-list'
 
 export function ApiKeys() {
   const { t } = useTranslation()
+  // meteorite: users get the Observatory key list (ApiKeysScreen); admins keep new-api's table
+  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
   return (
     <ApiKeysProvider>
       <SectionPageLayout fixedContent>
@@ -37,7 +42,7 @@ export function ApiKeys() {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <MigrationBanner />
-          <ApiKeysTable />
+          {isAdmin ? <ApiKeysTable /> : <MeteoriteKeysList />}
         </SectionPageLayout.Content>
       </SectionPageLayout>
 

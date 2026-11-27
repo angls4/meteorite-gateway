@@ -13,6 +13,11 @@ import { cn } from '@/lib/utils'
 
 import type { UserProfile } from '../types'
 import { LanguagePreferencesCard } from './language-preferences-card'
+import {
+  DownloadDataButton,
+  MeteoriteEmailCard,
+  MeteoriteTimeZoneRow,
+} from './meteorite-prefs'
 
 const card =
   'bg-card border-border grid content-start gap-4 rounded-lg border p-6 max-sm:p-4'
@@ -139,6 +144,10 @@ export function MeteoriteSettings(props: MeteoriteSettingsProps) {
           onProfileUpdate={props.onProfileUpdate}
         />
 
+        <MeteoriteTimeZoneRow />
+
+        <MeteoriteEmailCard />
+
         <section
           className={cn(card, 'border-destructive/40')}
           aria-labelledby='mt-settings-data'
@@ -147,6 +156,13 @@ export function MeteoriteSettings(props: MeteoriteSettingsProps) {
             {t('Data and account')}
           </h2>
           <dl className='m-0 grid'>
+            <SettingsRow
+              label={t('Download data')}
+              value={t(
+                'Your account, keys, 90 days of usage, free-token use and top-ups, as one JSON file.'
+              )}
+              action={<DownloadDataButton />}
+            />
             <SettingsRow
               label={t('Delete account')}
               value={t(

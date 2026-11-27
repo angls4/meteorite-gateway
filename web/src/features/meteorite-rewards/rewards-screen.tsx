@@ -61,6 +61,7 @@ type NextTier = NonNullable<MyRewards['next_tier']>
 function TierTable(props: {
   tier: Tier | null
   next: NextTier | null
+  ladder: MyRewards['tiers']
   total: number
   locale: string | undefined
 }) {
@@ -77,9 +78,7 @@ function TierTable(props: {
   return (
     <div className='border-border overflow-x-auto rounded-md border'>
       <table className='w-full border-collapse text-[15px]'>
-        <caption className='px-4 pt-4 text-left text-lg font-semibold'>
-          {t('Tier')}
-        </caption>
+        <caption className='sr-only'>{t('Tier')}</caption>
         <thead>
           <tr className='text-muted-foreground border-border border-b font-mono text-xs'>
             <th scope='col' className='px-3 py-3 text-left font-medium sm:px-4'>
@@ -100,7 +99,19 @@ function TierTable(props: {
           </tr>
         </thead>
         <tbody>
-          {tier && (
+          {props.ladder && props.ladder.length > 0
+            ? props.ladder.map((row) => (
+                <TierRow
+                  key={row.id}
+                  name={row.name}
+                  min={row.min_topup_usd}
+                  daily={row.daily_tokens}
+                  locale={props.locale}
+                  current={tier?.id === row.id}
+                />
+              ))
+            : null}
+          {!props.ladder?.length && tier && (
             <TierRow
               name={tier.name}
               min={tier.min_topup_usd}
@@ -109,7 +120,7 @@ function TierTable(props: {
               current
             />
           )}
-          {next && (
+          {!props.ladder?.length && next && (
             <TierRow
               name={next.name}
               min={next.min_topup_usd}
@@ -186,12 +197,38 @@ function PoolCard(props: {
   models: string[] | null
   refillAt: string
   locale: string | undefined
+  opensAt?: string
 }) {
   const { t } = useTranslation()
   const left = Math.max(0, props.size - props.used)
   const share = props.size > 0 ? left / props.size : 0
   const usedUp = left <= 0
   const percent = Math.round(share * 100)
+  let status = (
+    <>
+      <p className='m-0 text-sm font-semibold'>
+        {t('{{percent}}% left', { percent })}
+      </p>
+      <p className='text-muted-foreground m-0 text-sm'>
+        {t('Refills on {{refill}}.', { refill: props.refillAt })}
+      </p>
+    </>
+  )
+  if (props.opensAt) {
+    status = (
+      <p className='text-muted-foreground m-0 text-sm font-semibold'>
+        {t('Opens from the {{tier}} tier', { tier: props.opensAt })}
+      </p>
+    )
+  } else if (usedUp) {
+    status = (
+      <p className='text-warn m-0 text-sm font-semibold'>
+        {t('Used up. Paused until the refill on {{refill}}.', {
+          refill: props.refillAt,
+        })}
+      </p>
+    )
+  }
   return (
     <article className={cn(card, 'gap-3 p-6 max-sm:p-4')}>
       <PoolObject
@@ -219,28 +256,14 @@ function PoolCard(props: {
           })}
         </span>
       </p>
-      {usedUp ? (
-        <p className='text-warn m-0 text-sm font-semibold'>
-          {t('Used up. Paused until the refill on {{refill}}.', {
-            refill: props.refillAt,
-          })}
-        </p>
-      ) : (
-        <>
-          <p className='m-0 text-sm font-semibold'>
-            {t('{{percent}}% left', { percent })}
-          </p>
-          <p className='text-muted-foreground m-0 text-sm'>
-            {t('Refills on {{refill}}.', { refill: props.refillAt })}
-          </p>
-        </>
-      )}
+      {status}
     </article>
   )
 }
 
 function PoolsSection(props: {
   pools: MyRewards['pools']
+  locked: MyRewards['locked_pools']
   refillAt: string
   locale: string | undefined
 }) {
@@ -265,7 +288,7 @@ function PoolsSection(props: {
           {t('Shared tokens that refill every Monday at 00:01 UTC.')}
         </p>
       </div>
-      {ordered.length === 0 ? (
+      {ordered.length === 0 && !props.locked?.length ? (
         <p className='text-muted-foreground m-0 text-sm'>
           {t('No pool is open to your tier yet.')}
         </p>
@@ -281,6 +304,19 @@ function PoolsSection(props: {
               models={pool.models}
               refillAt={props.refillAt}
               locale={props.locale}
+            />
+          ))}
+          {(props.locked ?? []).map((pool) => (
+            <PoolCard
+              key={`locked-${pool.id}`}
+              name={pool.name}
+              shape={pool.shape}
+              size={pool.size_tokens}
+              used={0}
+              models={pool.models}
+              refillAt={props.refillAt}
+              locale={props.locale}
+              opensAt={pool.opens_at_tier}
             />
           ))}
         </div>
@@ -446,12 +482,18 @@ export function RewardsScreen() {
         <TierTable
           tier={tier}
           next={me.next_tier}
+          ladder={me.tiers}
           total={me.topup_total_usd}
           locale={locale}
         />
       </section>
 
-      <PoolsSection pools={me.pools} refillAt={refillAt} locale={locale} />
+      <PoolsSection
+        pools={me.pools}
+        locked={me.locked_pools}
+        refillAt={refillAt}
+        locale={locale}
+      />
 
       <UsageSection locale={locale} poolNames={poolNames} />
     </div>

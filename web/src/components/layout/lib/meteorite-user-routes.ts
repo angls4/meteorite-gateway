@@ -16,6 +16,9 @@ export const METEORITE_USER_HIDDEN_PATHS = [
   '/usage-logs/audit',
   '/usage-logs/drawing',
   '/usage-logs/task',
+  // account security (2FA, passkey, access tokens, bindings): no Observatory design yet, hidden
+  // until it has one (owner, 2026-11-27)
+  '/security',
   // admin and operator pages
   '/redemption-codes',
   '/subscriptions',

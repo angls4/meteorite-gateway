@@ -145,3 +145,85 @@ export function MeteoriteUserHeader() {
     </header>
   )
 }
+
+const PUBLIC_NAV = [
+  { href: '/pricing', label: 'Models' },
+  { href: 'https://meteorite.run/cara-kami-mengecek', label: 'How we check' },
+  { href: 'https://meteorite.run/docs', label: 'Docs' },
+  { href: 'https://meteorite.run/#free', label: 'Rewards' },
+] as const
+
+// meteorite: the signed-out header shared with meteorite.run (R-048): the public nav, "Start
+// free" and "Sign in" as the one orange button.
+export function MeteoritePublicHeader() {
+  const { t } = useTranslation()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const links = PUBLIC_NAV.map((item) => (
+    <li key={item.href}>
+      <a
+        href={item.href}
+        aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
+        className={cn(
+          'text-muted-foreground hover:text-foreground hover:bg-card focus-visible:outline-ring inline-flex min-h-10 items-center rounded-md px-3 text-[15px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2',
+          'aria-[current=page]:text-foreground aria-[current=page]:rounded-none aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]',
+          'max-[900px]:text-foreground max-[900px]:min-h-12 max-[900px]:w-full max-[900px]:px-2 max-[900px]:text-[17px]'
+        )}
+      >
+        {t(item.label)}
+      </a>
+    </li>
+  ))
+  const actions = (
+    <>
+      <Link
+        to='/sign-up'
+        className='border-input bg-card text-foreground inline-flex min-h-10 items-center justify-center rounded-md border px-4 text-[15px] font-semibold shadow-[var(--mt-edge-surface)] max-[900px]:min-h-11'
+      >
+        {t('Start free')}
+      </Link>
+      <Link
+        to='/sign-in'
+        className='bg-primary text-primary-foreground inline-flex min-h-10 items-center justify-center rounded-md px-4 text-[15px] font-semibold shadow-[var(--mt-edge-accent)] hover:bg-[var(--mt-accent-hover)] max-[900px]:min-h-11'
+      >
+        {t('Sign in')}
+      </Link>
+    </>
+  )
+  return (
+    <header className='bg-background border-border sticky top-0 z-40 w-full shrink-0 border-b'>
+      <div className='mx-auto flex min-h-16 max-w-[1200px] items-center gap-6 px-8 max-[900px]:gap-3 max-[900px]:px-4'>
+        <MeteoriteWordmark />
+        <nav aria-label={t('Main')} className='max-[900px]:hidden'>
+          <ul className='flex items-center gap-1'>{links}</ul>
+        </nav>
+        <div className='ms-auto flex items-center gap-3'>
+          <LanguageSwitcher />
+          <div className='flex items-center gap-3 max-[900px]:hidden'>
+            {actions}
+          </div>
+          <button
+            type='button'
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((v) => !v)}
+            className='border-input text-foreground hidden min-h-11 items-center rounded-md border px-3 text-[15px] font-semibold max-[900px]:inline-flex'
+          >
+            {open ? t('Close') : t('Menu')}
+          </button>
+        </div>
+      </div>
+      <div
+        id={panelId}
+        hidden={!open}
+        className='border-border bg-background grid gap-2 border-t px-4 pt-2 pb-6 min-[901px]:hidden'
+      >
+        <nav aria-label={t('Main')}>
+          <ul className='grid'>{links}</ul>
+        </nav>
+        <div className='grid gap-2'>{actions}</div>
+      </div>
+    </header>
+  )
+}

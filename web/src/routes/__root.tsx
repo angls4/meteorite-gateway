@@ -97,12 +97,14 @@ function RootComponent() {
       <NavigationProgress />
       <Outlet />
       <Toaster closeButton duration={5000} position='top-center' richColors />
-      {import.meta.env.MODE === 'development' && (
-        <>
-          <ReactQueryDevtools buttonPosition='bottom-left' />
-          <TanStackRouterDevtools position='bottom-right' />
-        </>
-      )}
+      {/* meteorite: devtools only on request (PUBLIC_DEVTOOLS=1), so they don't cover pages in local checks */}
+      {import.meta.env.MODE === 'development' &&
+        import.meta.env.PUBLIC_DEVTOOLS === '1' && (
+          <>
+            <ReactQueryDevtools buttonPosition='bottom-left' />
+            <TanStackRouterDevtools position='bottom-right' />
+          </>
+        )}
     </ThemeCustomizationProvider>
   )
 }

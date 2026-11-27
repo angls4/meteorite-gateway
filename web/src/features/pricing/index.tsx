@@ -20,7 +20,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
+import {
+  MeteoritePublicHeader,
+  MeteoriteUserHeader,
+} from '@/components/layout/components/meteorite-user-header'
 import { PageTransition } from '@/components/page-transition'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   LoadingSkeleton,
@@ -35,9 +41,12 @@ import {
 import { EXCLUDED_GROUPS, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
+import { MeteoriteModelSquare } from './meteorite-model-square'
 
 export function Pricing() {
   const { t } = useTranslation()
+  const signedIn = useAuthStore((s) => Boolean(s.auth.user))
+  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
@@ -145,6 +154,19 @@ export function Pricing() {
         selectedGroup={groupFilter}
         onModelClick={handleModelClick}
       />
+    )
+  }
+
+  // meteorite: everyone but admins gets the Observatory model list (ModelSquare) under the
+  // meteorite header; admins keep new-api's model square
+  if (!isAdmin) {
+    return (
+      <div className='bg-background text-foreground min-h-svh'>
+        {signedIn ? <MeteoriteUserHeader /> : <MeteoritePublicHeader />}
+        <main id='content'>
+          <MeteoriteModelSquare models={models || []} isLoading={isLoading} />
+        </main>
+      </div>
     )
   }
 

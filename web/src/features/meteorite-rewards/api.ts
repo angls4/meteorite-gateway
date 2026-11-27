@@ -60,6 +60,21 @@ export type MyRewards = {
     models: string[] | null
   }[]
   free_key: FreeKey | null
+  // meteorite: the whole tier ladder and the pools that open at a higher tier (RewardsScreen)
+  tiers?: {
+    id: number
+    name: string
+    min_topup_usd: number
+    daily_tokens: number
+  }[]
+  locked_pools?: {
+    id: number
+    name: string
+    shape: PoolShapeName
+    size_tokens: number
+    models: string[] | null
+    opens_at_tier: string
+  }[]
 }
 
 export type FreeUsageRow = {
