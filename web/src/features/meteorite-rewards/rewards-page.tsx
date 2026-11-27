@@ -15,6 +15,8 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   useAckFreeKey,
@@ -27,6 +29,7 @@ import {
   type MyRewards,
 } from './api'
 import { PoolShape } from './pool-shape'
+import { RewardsScreen } from './rewards-screen'
 
 function tokens(n: number): string {
   return new Intl.NumberFormat().format(Math.max(0, Math.round(n)))
@@ -253,8 +256,9 @@ function FreeKeyCard(props: { me: MyRewards }) {
                       !window.confirm(
                         t('Revoke the free key? It stops working at once.')
                       )
-                    )
+                    ) {
                       return
+                    }
                     revoke.mutate(undefined, { onError: fail })
                   }}
                 >
@@ -397,8 +401,23 @@ function UsageCard() {
   )
 }
 
-// meteorite: the rewards page of a user (STAGE2-21, D-088).
+// meteorite: the rewards page of a user (STAGE2-21, D-088). Non-admin users get the Observatory
+// RewardsScreen; admins keep the page below.
 export function Rewards() {
+  const role = useAuthStore((state) => state.auth.user?.role)
+  if (role !== undefined && role < ROLE.ADMIN) {
+    return (
+      <>
+        <MigrationBanner />
+        <RewardsScreen />
+      </>
+    )
+  }
+  return <RewardsAdmin />
+}
+
+// The gateway's rewards page for admins, unchanged.
+function RewardsAdmin() {
   const { t } = useTranslation()
   const query = useMyRewards()
   return (

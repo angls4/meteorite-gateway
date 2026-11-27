@@ -85,6 +85,11 @@ For commercial licensing, please contact support@quantumnous.com
   --mt-warn: #835c00;
   --mt-edge-accent: 0 2px 0 #b8591f;
   --mt-edge-surface: 0 2px 0 #c5cdd8;
+  /* meteorite: pool objects only (PoolObject): lit glass, the void and the floor shadow */
+  --mt-glass: rgba(120, 150, 185, 0.16);
+  --mt-glass-lit: rgba(255, 255, 255, 0.5);
+  --mt-pool-void: #05080c;
+  --mt-pool-shadow: rgba(14, 20, 29, 0.22);
 
   --background: var(--mt-bg);
   --foreground: var(--mt-ink);
@@ -156,6 +161,11 @@ For commercial licensing, please contact support@quantumnous.com
   --mt-warn: #e8c35a;
   --mt-edge-accent: 0 2px 0 #9c4a1a;
   --mt-edge-surface: 0 2px 0 #05080c;
+  /* meteorite: pool objects only (PoolObject) */
+  --mt-glass: rgba(160, 190, 225, 0.12);
+  --mt-glass-lit: rgba(255, 255, 255, 0.22);
+  --mt-pool-void: #020406;
+  --mt-pool-shadow: rgba(0, 0, 0, 0.45);
 
   --success-foreground: #0a0f16;
   --warning-foreground: #0a0f16;
