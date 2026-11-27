@@ -31,6 +31,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { handleServerError } from '@/lib/handle-server-error'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { deleteApiKey } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
@@ -39,7 +41,12 @@ import { useApiKeys } from './api-keys-provider'
 export function ApiKeysDeleteDialog() {
   const { t } = useTranslation()
   const { open, setOpen, currentRow, triggerRefresh } = useApiKeys()
+  // meteorite: users see the Observatory revoke copy (ApiKeysScreen).
+  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  let actionLabel = t('Revoke key')
+  if (isAdmin) actionLabel = isDeleting ? t('Deleting...') : t('Delete')
 
   const handleDelete = async () => {
     if (!currentRow) return
@@ -67,14 +74,25 @@ export function ApiKeysDeleteDialog() {
       onOpenChange={(open) => !open && setOpen(null)}
     >
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('Are you sure?')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('This will permanently delete API key')}{' '}
-            <span className='font-semibold'>{currentRow?.name}</span>
-            {t('. This action cannot be undone.')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+        {isAdmin ? (
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('Are you sure?')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('This will permanently delete API key')}{' '}
+              <span className='font-semibold'>{currentRow?.name}</span>
+              {t('. This action cannot be undone.')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+        ) : (
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('Revoke "{{name}}"?', { name: currentRow?.name ?? '' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('The key stops working right away. This cannot be undone.')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>
             {t('Cancel')}
@@ -84,7 +102,7 @@ export function ApiKeysDeleteDialog() {
             disabled={isDeleting}
             variant='destructive'
           >
-            {isDeleting ? t('Deleting...') : t('Delete')}
+            {actionLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

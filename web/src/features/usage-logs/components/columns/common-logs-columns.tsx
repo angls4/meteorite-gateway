@@ -628,9 +628,9 @@ export function useCommonLogsColumns(
 
         const other = parseLogOther(log.other)
         const displayName = sensitiveVisible ? tokenName : '••••'
-        let group = log.group
-        if (!group) group = other?.group || ''
-        const groupRatio = getGroupRatio(other)
+        // meteorite: users never see the group or its ratio (D-048).
+        const group = isAdmin ? log.group || other?.group || '' : ''
+        const groupRatio = isAdmin ? getGroupRatio(other) : null
 
         return (
           <div className='flex max-w-[200px] flex-col gap-0.5'>
@@ -904,7 +904,17 @@ export function useCommonLogsColumns(
       }
     )
 
-    return columns
+    // meteorite: users see the Observatory usage columns; stream and timing are
+    // admin diagnostics, so they are left out for users.
+    if (isAdmin) return columns
+    const USER_HIDDEN_COLUMN_KEYS = new Set(['is_stream', 'use_time'])
+    return columns.filter(
+      (column) =>
+        !(
+          'accessorKey' in column &&
+          USER_HIDDEN_COLUMN_KEYS.has(String(column.accessorKey))
+        )
+    )
     // Log formatters read currency settings from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, isAdmin, isRoot, showBillingSource, currency])
