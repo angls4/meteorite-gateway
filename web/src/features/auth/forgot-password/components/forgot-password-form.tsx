@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -118,15 +118,16 @@ export function ForgotPasswordForm({
           )}
         />
 
+        {/* meteorite: the one orange button on the page */}
         <Button
           type='submit'
-          className='mt-2'
+          className='bg-primary text-primary-foreground h-11 w-full justify-center rounded-md text-[15px] font-semibold shadow-[var(--mt-edge-accent)] hover:bg-[var(--mt-accent-hover)] active:translate-y-0.5 active:shadow-none'
           disabled={isLoading || isActive || !turnstileReady}
         >
+          {isLoading ? <Loader2 className='animate-spin' /> : null}
           {isActive
             ? t('Resend ({{seconds}}s)', { seconds: secondsLeft })
             : t('Send reset email')}
-          {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
         </Button>
 
         {isTurnstileEnabled && (

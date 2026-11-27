@@ -32,6 +32,7 @@ import {
 } from '@/components/password-strength'
 import { Turnstile } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Form,
   FormControl,
@@ -67,11 +68,16 @@ export function SignUpForm({
   const [isLoading, setIsLoading] = useState(false)
   const [verificationCode, setVerificationCode] = useState('')
   const [agreedToLegal, setAgreedToLegal] = useState(false)
+  // meteorite: a second, separate consent: account data is processed on servers in the United States.
+  const [agreedToUsProcessing, setAgreedToUsProcessing] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
   const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
   const legalConsentErrorMessage = t('Please agree to the legal terms first')
+  const usProcessingConsentErrorMessage = t(
+    'Please agree to data processing in the United States first'
+  )
 
   const { status } = useStatus()
   const {
@@ -151,6 +157,11 @@ export function SignUpForm({
   async function onSubmit(data: z.infer<typeof registerFormSchema>) {
     if (requiresLegalConsent && !agreedToLegal) {
       toast.error(legalConsentErrorMessage)
+      return
+    }
+
+    if (!agreedToUsProcessing) {
+      toast.error(usProcessingConsentErrorMessage)
       return
     }
 
@@ -260,6 +271,16 @@ export function SignUpForm({
         className={cn('grid gap-4', className)}
         {...props}
       >
+        {/* meteorite: sign-in methods first, then the email form (spec section 4) */}
+        {oauthRegisterEnabled && (
+          <OAuthProviders
+            status={status}
+            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
+            onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
+            isWeChatLoading={isWeChatSubmitting}
+          />
+        )}
+
         {/* Username Field */}
         <FormField
           control={form.control}
@@ -268,7 +289,7 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>{t('Username')}</FormLabel>
               <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
+                <Input autoComplete='username' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -283,11 +304,7 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>{t('Password')}</FormLabel>
               <FormControl describedBy='sign-up-password-strength'>
-                <PasswordInput
-                  placeholder={t('Enter password (8–128 characters)')}
-                  autoComplete='new-password'
-                  {...field}
-                />
+                <PasswordInput autoComplete='new-password' {...field} />
               </FormControl>
               <PasswordStrength
                 id='sign-up-password-strength'
@@ -306,11 +323,7 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>{t('Confirm password')}</FormLabel>
               <FormControl describedBy='sign-up-password-confirmation-status'>
-                <PasswordInput
-                  placeholder={t('Confirm password')}
-                  autoComplete='new-password'
-                  {...field}
-                />
+                <PasswordInput autoComplete='new-password' {...field} />
               </FormControl>
               <PasswordConfirmationStatus
                 id='sign-up-password-confirmation-status'
@@ -347,29 +360,35 @@ export function SignUpForm({
               )}
             />
 
-            {/* Verification Code Field */}
-            <div className='flex items-end gap-2'>
-              <div className='flex-1'>
+            {/* Verification Code Field: label above, "Kirim kode" beside it */}
+            <div className='grid gap-2'>
+              <Label htmlFor='sign-up-verification-code'>
+                {t('Verification code')}
+              </Label>
+              <div className='flex items-center gap-2'>
                 <Input
-                  placeholder={t('Verification code')}
+                  id='sign-up-verification-code'
+                  inputMode='numeric'
+                  autoComplete='one-time-code'
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value)}
                 />
+                <Button
+                  variant='outline'
+                  type='button'
+                  className='border-line-strong bg-card text-foreground hover:bg-bg-sunken h-10 shrink-0 rounded-md px-4 font-semibold'
+                  disabled={
+                    isLoading ||
+                    isSendingCode ||
+                    isActive ||
+                    !emailValue ||
+                    !turnstileReady
+                  }
+                  onClick={handleSendVerificationCode}
+                >
+                  {verificationCodeAction}
+                </Button>
               </div>
-              <Button
-                variant='outline'
-                type='button'
-                disabled={
-                  isLoading ||
-                  isSendingCode ||
-                  isActive ||
-                  !emailValue ||
-                  !turnstileReady
-                }
-                onClick={handleSendVerificationCode}
-              >
-                {verificationCodeAction}
-              </Button>
             </div>
           </>
         )}
@@ -389,32 +408,37 @@ export function SignUpForm({
           status={status}
           checked={agreedToLegal}
           onCheckedChange={setAgreedToLegal}
-          className='mt-1'
         />
 
-        {/* Submit Button */}
+        {/* meteorite: the second required consent, separate from the terms */}
+        <label className='flex items-start gap-3 text-sm leading-5'>
+          <Checkbox
+            checked={agreedToUsProcessing}
+            onCheckedChange={(value) => setAgreedToUsProcessing(value === true)}
+            className='mt-0.5'
+          />
+          <span>
+            {t(
+              'I agree that my account data is processed on servers in the United States.'
+            )}{' '}
+            {t('Required.')}
+          </span>
+        </label>
+
+        {/* Submit Button: the one orange button on sign-up */}
         <Button
           type='submit'
-          className='mt-2 w-full justify-center gap-2'
+          className='bg-primary text-primary-foreground h-11 w-full justify-center rounded-md text-[15px] font-semibold shadow-[var(--mt-edge-accent)] hover:bg-[var(--mt-accent-hover)] active:translate-y-0.5 active:shadow-none'
           disabled={
             isLoading ||
             (requiresLegalConsent && !agreedToLegal) ||
+            !agreedToUsProcessing ||
             !turnstileReady
           }
         >
           {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
           {t('Create account')}
         </Button>
-
-        {oauthRegisterEnabled && (
-          <OAuthProviders
-            status={status}
-            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
-            onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
-            isWeChatLoading={isWeChatSubmitting}
-            className='pt-2'
-          />
-        )}
       </form>
 
       {hasWeChatLogin && (

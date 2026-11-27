@@ -18,77 +18,23 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
-import { cn } from '@/lib/utils'
-
-import type { SystemStatus } from '../types'
-
-interface TermsFooterProps {
-  variant?: 'sign-in' | 'sign-up'
-  className?: string
-  status?: SystemStatus | null
-}
-
-export function TermsFooter({
-  variant = 'sign-in',
-  className,
-  status,
-}: TermsFooterProps) {
+// meteorite: the one line under the auth forms, shown on every auth page
+// (Observatory AuthScreen). It states that prompts are not stored and links
+// to the terms and privacy text.
+export function TermsFooter() {
   const { t } = useTranslation()
-  const text =
-    variant === 'sign-in'
-      ? 'By clicking sign in, you agree to our'
-      : 'By creating an account, you agree to our'
-
-  const hasUserAgreement = Boolean(status?.user_agreement_enabled)
-  const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-
-  if (!hasUserAgreement && !hasPrivacyPolicy) {
-    return null
-  }
-
-  const agreementLink = {
-    label: 'User Agreement',
-    href: '/user-agreement',
-  }
-  const privacyLink = {
-    label: 'Privacy Policy',
-    href: '/privacy-policy',
-  }
-
-  const activeLinks =
-    hasUserAgreement || hasPrivacyPolicy
-      ? ([
-          hasUserAgreement ? agreementLink : null,
-          hasPrivacyPolicy ? privacyLink : null,
-        ].filter(Boolean) as Array<{ label: string; href: string }>)
-      : [agreementLink, privacyLink]
-
-  const [firstLink, secondLink] = activeLinks
 
   return (
-    <p className={cn('text-muted-foreground text-center text-xs', className)}>
-      {t(text)}{' '}
-      {firstLink && (
-        <a
-          href={firstLink.href}
-          className='hover:text-primary underline underline-offset-4'
-        >
-          {t(firstLink.label)}
-        </a>
-      )}
-      {secondLink && (
-        <>
-          {' '}
-          {t('and')}{' '}
-          <a
-            href={secondLink.href}
-            className='hover:text-primary underline underline-offset-4'
-          >
-            {t(secondLink.label)}
-          </a>
-        </>
-      )}
-      .
+    <p className='text-muted-foreground m-0 text-sm'>
+      {t(
+        'We do not store your prompts or answers. The routers we use say they do not store them either.'
+      )}{' '}
+      <a
+        href='/user-agreement'
+        className='text-accent-text underline underline-offset-4'
+      >
+        {t('Terms and privacy')}
+      </a>
     </p>
   )
 }
