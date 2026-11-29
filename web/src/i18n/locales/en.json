@@ -8083,8 +8083,9 @@
     "USD {{total}} topped up in the last 30 days + USD {{amount}}": "USD {{total}} topped up in the last 30 days + USD {{amount}}",
     "Send the full amount the payment page asks for. Your balance goes up by what ATLOS receives, so a smaller payment adds less.": "Send the full amount the payment page asks for. Your balance goes up by what ATLOS receives, so a smaller payment adds less.",
     "Paid less": "Paid less",
-    "ATLOS received {{paid}} of {{order}}, so your balance went up by {{paid}}.": "ATLOS received {{paid}} of {{order}}, so your balance went up by {{paid}}.",
-    "ATLOS received {{paid}}, so your balance went up by {{paid}}.": "ATLOS received {{paid}}, so your balance went up by {{paid}}."
+    "Order {{usd}}": "Order {{usd}}",
+    "Being added to balance": "Being added to balance",
+    "Amount paid": "Amount paid"
   },
   "Test top-up adds balance without a payment. It is for development only.": "Test top-up adds balance without a payment. It is for development only.",
   "Add test balance": "Add test balance",

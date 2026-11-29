@@ -83,10 +83,10 @@ export function TopupHistory() {
             key={item.id}
             item={item}
             when={when.format(new Date(item.created_at))}
-            amount={
+            paid={
               item.total_idr
-                ? `${usd(item.amount_usd)} · ${idr.format(item.total_idr)}`
-                : usd(item.amount_usd)
+                ? idr.format(item.total_idr)
+                : usd(item.paid_usd ?? item.amount_usd)
             }
           />
         ))}
@@ -121,7 +121,8 @@ export function TopupHistory() {
 function HistoryRow(props: {
   item: TopupHistoryItem
   when: string
-  amount: string
+  // What the user paid, in the currency they paid in
+  paid: string
 }) {
   const { t } = useTranslation()
   const { item } = props
@@ -159,19 +160,13 @@ function HistoryRow(props: {
     .filter(Boolean)
     .join(' · ')
 
-  // D-161: the balance got what the provider received, which can differ from the order.
-  let paidNote: string | null = null
-  if (item.paid_usd !== null && item.paid_usd !== item.amount_usd) {
-    paidNote =
-      item.paid_usd < item.amount_usd
-        ? t(
-            'ATLOS received {{paid}} of {{order}}, so your balance went up by {{paid}}.',
-            { paid: usd(item.paid_usd), order: usd(item.amount_usd) }
-          )
-        : t('ATLOS received {{paid}}, so your balance went up by {{paid}}.', {
-            paid: usd(item.paid_usd),
-          })
-  }
+  // D-161: a row that added to the balance says what was paid and what went into the balance;
+  // for crypto that is what ATLOS received, which can differ from the order.
+  const settled =
+    item.outcome === 'success' ||
+    item.outcome === 'short' ||
+    item.outcome === 'processing'
+  const credited = usd(item.paid_usd ?? item.amount_usd)
 
   const copy = async () => {
     try {
@@ -186,16 +181,35 @@ function HistoryRow(props: {
   return (
     <li className='border-line grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-b py-3 last:border-b-0'>
       <div className='grid min-w-0 gap-0.5'>
-        <span className='font-mono font-medium tabular-nums'>{props.amount}</span>
-        {paidNote && (
-          <span
+        <span className='font-mono font-medium tabular-nums'>
+          {t('Order {{usd}}', { usd: usd(item.amount_usd) })}
+        </span>
+        {settled && (
+          <dl
             className={cn(
-              'text-[13px]',
-              item.outcome === 'short' ? 'text-warning' : 'text-muted-foreground'
+              'm-0 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px]',
+              item.outcome === 'short' ? 'text-warning' : 'text-foreground'
             )}
           >
-            {paidNote}
-          </span>
+            {item.method !== 'test' && (
+              <div className='flex gap-1.5'>
+                <dt className='text-muted-foreground'>{t('Amount paid')}</dt>
+                <dd className='m-0 font-mono font-medium tabular-nums'>
+                  {props.paid}
+                </dd>
+              </div>
+            )}
+            <div className='flex gap-1.5'>
+              <dt className='text-muted-foreground'>
+                {item.outcome === 'processing'
+                  ? t('Being added to balance')
+                  : t('Added to balance')}
+              </dt>
+              <dd className='m-0 font-mono font-medium tabular-nums'>
+                {credited}
+              </dd>
+            </div>
+          </dl>
         )}
         <span className='text-muted-foreground text-[13px]'>
           {methodLabel[item.method]}

@@ -2129,7 +2129,8 @@
     "USD {{total}} topped up in the last 30 days + USD {{amount}}": "USD {{total}} top-up 30 hari terakhir + USD {{amount}}",
     "Send the full amount the payment page asks for. Your balance goes up by what ATLOS receives, so a smaller payment adds less.": "Kirim jumlah penuh yang diminta halaman pembayaran. Saldo bertambah sesuai yang diterima ATLOS, jadi kalau kurang, saldo yang masuk juga kurang.",
     "Paid less": "Kurang bayar",
-    "ATLOS received {{paid}} of {{order}}, so your balance went up by {{paid}}.": "ATLOS menerima {{paid}} dari {{order}}, jadi saldo bertambah {{paid}}.",
-    "ATLOS received {{paid}}, so your balance went up by {{paid}}.": "ATLOS menerima {{paid}}, jadi saldo bertambah {{paid}}."
+    "Order {{usd}}": "Tagihan {{usd}}",
+    "Being added to balance": "Sedang masuk ke saldo",
+    "Amount paid": "Dibayar"
   }
 }
