@@ -157,7 +157,9 @@ export function MeteoriteOverview() {
   const currentIndex = steps.findIndex((s) => !s.done)
 
   return (
-    <div className='mx-auto box-border w-full max-w-[1200px] overflow-y-auto px-8 pt-8 pb-12 text-sm max-lg:px-4 max-lg:pt-6'>
+    // The dashboard's main hides overflow, so the page scrolls in this full-width wrapper.
+    <div className='min-h-0 flex-1 overflow-y-auto'>
+    <div className='mx-auto box-border w-full max-w-[1200px] px-8 pt-8 pb-12 text-sm max-lg:px-4 max-lg:pt-6'>
       <div className='mb-6'>
         <h1 className='text-2xl leading-8 font-semibold tracking-[-0.01em]'>
           {t('Overview')}
@@ -365,6 +367,7 @@ export function MeteoriteOverview() {
         </h2>
         <Quickstart baseUrl={baseUrl} />
       </section>
+    </div>
     </div>
   )
 }
