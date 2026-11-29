@@ -96,7 +96,15 @@ function RootComponent() {
     <ThemeCustomizationProvider>
       <NavigationProgress />
       <Outlet />
-      <Toaster closeButton duration={5000} position='top-center' richColors />
+      {/* meteorite: toasts sit at the bottom right, short and at most two, so they do not cover the
+          menu, the page title or the form being used */}
+      <Toaster
+        closeButton
+        duration={3500}
+        position='bottom-right'
+        visibleToasts={2}
+        richColors
+      />
       {/* meteorite: devtools only on request (PUBLIC_DEVTOOLS=1), so they don't cover pages in local checks */}
       {import.meta.env.MODE === 'development' &&
         import.meta.env.PUBLIC_DEVTOOLS === '1' && (
