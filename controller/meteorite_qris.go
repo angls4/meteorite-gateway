@@ -99,35 +99,58 @@ func MeteoriteQrisRate(c *gin.Context) {
 	meteoriteQrisRelay(c, http.MethodGet, "/topup/api/rate", nil)
 }
 
-var meteoriteQrisRateCache struct {
-	sync.Mutex
-	value int
-	at    time.Time
+// MeteoriteTopupMethods says which top-up methods the backend has set up (QRIS through Tako, crypto
+// through ATLOS, and the test top-up page on staging), so the wallet offers only those.
+type MeteoriteTopupMethods struct {
+	Qris   bool `json:"qris"`
+	Crypto bool `json:"crypto"`
+	Test   bool `json:"test"`
 }
 
-// MeteoriteQrisRateValue is the current rupiah rate for the public status, cached for a minute. It
-// returns 0 when the backend cannot say, and the wallet then shows no rupiah amount.
-func MeteoriteQrisRateValue() int {
-	meteoriteQrisRateCache.Lock()
-	defer meteoriteQrisRateCache.Unlock()
-	if time.Since(meteoriteQrisRateCache.at) < time.Minute {
-		return meteoriteQrisRateCache.value
+var meteoriteQrisRateCache struct {
+	sync.Mutex
+	value   int
+	methods *MeteoriteTopupMethods
+	at      time.Time
+}
+
+// meteoriteTopupInfo is the current rupiah rate and the set-up methods, cached for a minute. It
+// returns 0 and nil when the backend cannot say: the wallet then shows no rupiah amount and keeps
+// both methods.
+func meteoriteTopupInfo() (int, *MeteoriteTopupMethods) {
+	c := &meteoriteQrisRateCache
+	c.Lock()
+	defer c.Unlock()
+	if time.Since(c.at) < time.Minute {
+		return c.value, c.methods
 	}
 	// A failed lookup is cached too, so a down backend does not slow every status request.
-	meteoriteQrisRateCache.value = 0
-	meteoriteQrisRateCache.at = time.Now()
+	c.value, c.methods, c.at = 0, nil, time.Now()
 	status, out, err := meteoriteBackendCall(http.MethodGet, "/topup/api/rate", 0, nil)
 	if err != nil || status != http.StatusOK {
-		return 0
+		return 0, nil
 	}
-	var rate struct {
-		IdrPerUSD int `json:"idr_per_usd"`
+	var info struct {
+		IdrPerUSD int                    `json:"idr_per_usd"`
+		Methods   *MeteoriteTopupMethods `json:"methods"`
 	}
-	if err := json.Unmarshal(out, &rate); err != nil {
-		return 0
+	if err := json.Unmarshal(out, &info); err != nil {
+		return 0, nil
 	}
-	meteoriteQrisRateCache.value = rate.IdrPerUSD
-	return rate.IdrPerUSD
+	c.value, c.methods = info.IdrPerUSD, info.Methods
+	return c.value, c.methods
+}
+
+// MeteoriteQrisRateValue is the current rupiah rate for the public status (D-156).
+func MeteoriteQrisRateValue() int {
+	rate, _ := meteoriteTopupInfo()
+	return rate
+}
+
+// MeteoriteTopupMethodsValue is the set-up top-up methods for the public status, or nil when unknown.
+func MeteoriteTopupMethodsValue() *MeteoriteTopupMethods {
+	_, methods := meteoriteTopupInfo()
+	return methods
 }
 
 // MeteoriteCryptoStart creates a crypto top-up of amount_usd for the signed-in user (D-106). The

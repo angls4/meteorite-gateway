@@ -76,10 +76,21 @@ export function MeteoriteTopupScreen(props: {
   const rewards = useMyRewards()
   const [amount, setAmount] = useState<number | null>(5)
   const [custom, setCustom] = useState('')
-  const [method, setMethod] = useState<Method>(defaultMethod)
+  const [picked, setMethod] = useState<Method>(defaultMethod)
   // The fixed rupiah rate the admin set; QRIS shows the rupiah amount only once it is known.
   const { status } = useStatus()
   const qrisRate = Number(status?.qris_idr_per_usd) || 0
+  // meteorite: the methods the backend has set up. Unknown (backend unreachable) keeps both, and the
+  // pay call then says what went wrong. A method that is not set up is shown but cannot be chosen.
+  const methods = status?.meteorite_topup_methods as
+    | { qris?: boolean; crypto?: boolean }
+    | null
+    | undefined
+  const available = (m: Method) => !methods || methods[m] === true
+  const otherMethod: Method = picked === 'qris' ? 'crypto' : 'qris'
+  const method: Method =
+    available(picked) || !available(otherMethod) ? picked : otherMethod
+  const methodReady = available(method)
   const formatIdr = (value: number) =>
     new Intl.NumberFormat(locale, {
       style: 'currency',
@@ -148,9 +159,16 @@ export function MeteoriteTopupScreen(props: {
   const totalIdr = baseIdr + feeIdr
 
   const canPayQris =
-    method === 'qris' && qrisReady && chosen >= methodMin && !start.isPending
+    methodReady &&
+    method === 'qris' &&
+    qrisReady &&
+    chosen >= methodMin &&
+    !start.isPending
   const canPayCrypto =
-    method === 'crypto' && chosen >= methodMin && !cryptoStart.isPending
+    methodReady &&
+    method === 'crypto' &&
+    chosen >= methodMin &&
+    !cryptoStart.isPending
 
   const quota = props.user?.quota ?? 0
   const weekUse = usage.data ?? 0
@@ -183,7 +201,9 @@ export function MeteoriteTopupScreen(props: {
   }
 
   let payNote = t('The payment page opens in this tab.')
-  if (method === 'qris' && qrisRate <= 0) {
+  if (!methodReady) {
+    payNote = t('Top-up is not available yet.')
+  } else if (method === 'qris' && qrisRate <= 0) {
     payNote = t('Payment is not available right now.')
   } else if (method === 'qris') {
     payNote = t('You pay the total shown above. The payment page opens in this tab.')
@@ -299,6 +319,7 @@ export function MeteoriteTopupScreen(props: {
               label='QRIS (Indonesia Only)'
               detail={t('Pay in rupiah with any bank or e-wallet app')}
               minUsd={METHOD_MIN_USD.qris}
+              unavailable={!available('qris')}
               selected={method === 'qris'}
               onSelect={() => setMethod('qris')}
             />
@@ -306,6 +327,7 @@ export function MeteoriteTopupScreen(props: {
               label='Crypto'
               detail={t('Pay from your wallet with ATLOS')}
               minUsd={METHOD_MIN_USD.crypto}
+              unavailable={!available('crypto')}
               selected={method === 'crypto'}
               onSelect={() => setMethod('crypto')}
             />
@@ -435,6 +457,7 @@ function MethodChip(props: {
   detail: string
   minUsd: number
   selected: boolean
+  unavailable?: boolean
   onSelect: () => void
 }) {
   const { t } = useTranslation()
@@ -442,17 +465,22 @@ function MethodChip(props: {
     <button
       type='button'
       aria-pressed={props.selected}
+      disabled={props.unavailable}
       onClick={props.onSelect}
       className={cn(
         'grid min-h-14 content-center gap-0.5 rounded-md border px-3 py-2 text-left shadow-[0_2px_0_var(--mt-line-strong)] active:translate-y-0.5 active:shadow-none',
-        props.selected
+        props.selected && !props.unavailable
           ? 'border-foreground bg-bg-raised shadow-[inset_0_0_0_1px_var(--foreground)]'
-          : 'border-line-strong bg-bg-sunken'
+          : 'border-line-strong bg-bg-sunken',
+        props.unavailable &&
+          'cursor-not-allowed border-dashed shadow-none active:translate-y-0'
       )}
     >
       <span className='font-medium'>{props.label}</span>
       <span className='text-muted-foreground text-xs'>
-        {props.detail} · {t('from {{usd}}', { usd: usd(props.minUsd) })}
+        {props.unavailable
+          ? t('Not available yet')
+          : `${props.detail} · ${t('from {{usd}}', { usd: usd(props.minUsd) })}`}
       </span>
     </button>
   )

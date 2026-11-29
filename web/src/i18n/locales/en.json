@@ -8056,7 +8056,10 @@
     "Crypto payment is not available yet.": "Crypto payment is not available yet.",
     "crypto": "crypto",
     "Pay {{usd}} with crypto": "Pay {{usd}} with crypto",
-    "The payment page opens in this tab.": "The payment page opens in this tab."
+    "The payment page opens in this tab.": "The payment page opens in this tab.",
+    "Top-up is not available yet.": "Top-up is not available yet.",
+    "Not available yet": "Not available yet",
+    "Add test balance": "Add test balance"
   },
   "Test top-up adds balance without a payment. It is for development only.": "Test top-up adds balance without a payment. It is for development only.",
   "Add test balance": "Add test balance",
