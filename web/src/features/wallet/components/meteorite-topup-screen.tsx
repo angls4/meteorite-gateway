@@ -255,7 +255,9 @@ export function MeteoriteTopupScreen(props: {
   }
 
   return (
-    <div className='mx-auto box-border grid w-full max-w-[1200px] gap-6 overflow-y-auto px-8 pt-8 pb-12 text-sm max-lg:px-4 max-lg:pt-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start'>
+    // The dashboard's main hides overflow, so the page scrolls in this full-width wrapper.
+    <div className='min-h-0 flex-1 overflow-y-auto'>
+    <div className='mx-auto box-border grid w-full max-w-[1200px] gap-6 px-8 pt-8 pb-12 text-sm max-lg:px-4 max-lg:pt-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start'>
       <section
         className='bg-card border-border grid content-start gap-5 rounded-lg border p-6 max-sm:p-4'
         aria-labelledby='topup-title'
@@ -497,6 +499,7 @@ export function MeteoriteTopupScreen(props: {
             : t('No use in the last 7 days yet.')}
         </p>
       </aside>
+    </div>
     </div>
   )
 }
