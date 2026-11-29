@@ -2101,6 +2101,9 @@
     "Crypto payment is not available yet.": "Pembayaran kripto belum tersedia.",
     "crypto": "kripto",
     "Pay {{usd}} with crypto": "Bayar {{usd}} dengan kripto",
-    "The payment page opens in this tab.": "Halaman pembayaran dibuka di tab ini."
+    "The payment page opens in this tab.": "Halaman pembayaran dibuka di tab ini.",
+    "Top-up is not available yet.": "Top-up belum tersedia.",
+    "Not available yet": "Belum tersedia",
+    "Add test balance": "Tambah saldo uji"
   }
 }
