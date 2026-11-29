@@ -226,13 +226,23 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/meteorite/me/free_key/revoke": accessTokenSessionRule,
 	"POST /api/meteorite/me/free_key/rotate": accessTokenSessionRule,
 	"POST /api/meteorite/me/free_key/switch": accessTokenSessionRule,
-	"GET /api/meteorite/rewards":             accessTokenSessionRule,
-	"GET /api/meteorite/user_data":           accessTokenSessionRule,
-	"GET /api/meteorite/key_limits":          accessTokenSessionRule,
-	"PUT /api/meteorite/key_limits":          accessTokenSessionRule,
-	"POST /api/meteorite/pools/:id/end":      accessTokenSessionRule, // meteorite: D-153
-	"POST /api/meteorite/topup":              accessTokenSessionRule,
-	"GET /api/option/meteorite_prices":       accessTokenSessionRule,
+	"POST /api/meteorite/me/free_key/ack":    accessTokenSessionRule,
+	"GET /api/meteorite/me/preferences":      accessTokenSessionRule,
+	"PUT /api/meteorite/me/preferences":      accessTokenSessionRule,
+	"GET /api/meteorite/me/export":           accessTokenSessionRule,
+	// meteorite: QRIS and crypto top-up of the signed-in user (D-106, D-156)
+	"POST /api/meteorite/me/crypto":      accessTokenSessionRule,
+	"GET /api/meteorite/me/qris/rate":    accessTokenSessionRule,
+	"GET /api/meteorite/me/qris/pending": accessTokenSessionRule,
+	"POST /api/meteorite/me/qris":        accessTokenSessionRule,
+	"GET /api/meteorite/me/qris/:id":     accessTokenSessionRule,
+	"GET /api/meteorite/rewards":         accessTokenSessionRule,
+	"GET /api/meteorite/user_data":       accessTokenSessionRule,
+	"GET /api/meteorite/key_limits":      accessTokenSessionRule,
+	"PUT /api/meteorite/key_limits":      accessTokenSessionRule,
+	"POST /api/meteorite/pools/:id/end":  accessTokenSessionRule, // meteorite: D-153
+	"POST /api/meteorite/topup":          accessTokenSessionRule,
+	"GET /api/option/meteorite_prices":   accessTokenSessionRule,
 
 	// router/api-router.go: /api/token
 	"GET /api/token/":            accessTokenScopeRule("api_key:read"),
