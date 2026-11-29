@@ -2108,6 +2108,24 @@
     "Cancelling…": "Membatalkan…",
     "Could not cancel. Try again in a moment.": "Gagal membatalkan. Coba lagi sebentar lagi.",
     "The payment page opens in a new tab.": "Halaman pembayaran dibuka di tab baru.",
-    "You pay the total shown above. The payment page opens in a new tab.": "Kamu bayar total di atas. Halaman pembayaran dibuka di tab baru."
+    "You pay the total shown above. The payment page opens in a new tab.": "Kamu bayar total di atas. Halaman pembayaran dibuka di tab baru.",
+    "Top-up history": "Riwayat top-up",
+    "Could not load your top-ups. Try again in a moment.": "Riwayat top-up belum bisa dimuat. Coba lagi sebentar lagi.",
+    "No top-ups yet. Your payments show here once you start one.": "Belum ada top-up. Pembayaranmu muncul di sini begitu kamu memulainya.",
+    "Load more": "Muat lagi",
+    "Loading…": "Memuat…",
+    "Test balance": "Saldo uji",
+    "Waiting": "Menunggu",
+    "Processing": "Diproses",
+    "Paid": "Berhasil",
+    "Order": "Order",
+    "Copy the order number {{order}}": "Salin nomor order {{order}}",
+    "Payment page": "Halaman pembayaran",
+    "Unlocks {{tier}} · {{tokens}} tokens a day": "Membuka {{tier}} · {{tokens}} token/hari",
+    "Not enough for {{tier}} yet": "Belum cukup untuk {{tier}}",
+    "You are at the highest tier": "Kamu sudah di tier tertinggi",
+    "USD {{usd}} more for {{tier}}": "USD {{usd}} lagi untuk {{tier}}",
+    "Top-ups of the last 30 days with this amount": "Top-up 30 hari terakhir ditambah jumlah ini",
+    "USD {{total}} topped up in the last 30 days + USD {{amount}}": "USD {{total}} top-up 30 hari terakhir + USD {{amount}}"
   }
 }

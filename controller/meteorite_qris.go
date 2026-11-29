@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -169,6 +170,15 @@ func MeteoriteCryptoStart(c *gin.Context) {
 		return
 	}
 	meteoriteQrisRelay(c, http.MethodPost, "/topup/api/crypto", body)
+}
+
+// MeteoriteTopupHistory lists the signed-in user's top-ups, newest first, for the wallet's history
+// (D-160): offset and limit pass through as numbers only.
+func MeteoriteTopupHistory(c *gin.Context) {
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+	path := fmt.Sprintf("/topup/api/history?offset=%d&limit=%d", max(offset, 0), min(max(limit, 1), 50))
+	meteoriteQrisRelay(c, http.MethodGet, path, nil)
 }
 
 // MeteoriteCryptoCancel cancels the signed-in user's pending crypto top-up: the backend cancels the

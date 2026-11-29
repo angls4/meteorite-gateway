@@ -22,12 +22,14 @@ import { cn } from '@/lib/utils'
 import {
   cancelCrypto,
   getQrisPending,
+  HISTORY_KEY,
   type QrisPending,
   startCrypto,
   startQris,
 } from '../meteorite-qris-api'
 import type { UserWalletData } from '../types'
 import { MeteoriteTopupLink } from './meteorite-topup-link'
+import { TopupHistory } from './meteorite-topup-history'
 
 type Method = 'qris' | 'crypto'
 
@@ -133,8 +135,11 @@ export function MeteoriteTopupScreen(props: {
   useEffect(() => {
     if (pendingCount === undefined) return
     if (lastCount !== undefined && pendingCount < lastCount) onBalanceChange?.()
-    if (pendingCount !== lastCount) setLastCount(pendingCount)
-  }, [pendingCount, lastCount, onBalanceChange])
+    if (pendingCount !== lastCount) {
+      setLastCount(pendingCount)
+      queryClient.invalidateQueries({ queryKey: HISTORY_KEY })
+    }
+  }, [pendingCount, lastCount, onBalanceChange, queryClient])
 
   // The tab is opened on the click itself, so the browser does not block it as a pop-up, and gets
   // the payment page once the backend returns its address.
@@ -344,6 +349,12 @@ export function MeteoriteTopupScreen(props: {
                 onChange={(e) => setCustom(e.target.value)}
                 className='h-10 max-w-48 font-mono tabular-nums'
               />
+              <TierProgress
+                total={total}
+                amount={Number.parseFloat(custom) || 0}
+                tiers={rewards.data?.tiers ?? []}
+                locale={locale}
+              />
             </div>
           )}
         </fieldset>
@@ -466,6 +477,8 @@ export function MeteoriteTopupScreen(props: {
 
         {/* Test top-up for development only; shown while the service has it turned on. */}
         <MeteoriteTopupLink />
+
+        <TopupHistory />
       </section>
 
       <aside
@@ -503,7 +516,10 @@ function PendingTopup(props: { item: QrisPending; label: string }) {
   }, [expiresAt])
   const cancel = useMutation({
     mutationFn: () => cancelCrypto(item.id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PENDING_KEY }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: PENDING_KEY })
+      queryClient.invalidateQueries({ queryKey: HISTORY_KEY })
+    },
   })
   const minutesLeft =
     expiresAt === null ? null : Math.ceil((expiresAt - now) / (60 * 1000))
@@ -542,6 +558,77 @@ function PendingTopup(props: { item: QrisPending; label: string }) {
           {errorText(cancel.error, t('Could not cancel. Try again in a moment.'))}
         </span>
       )}
+    </div>
+  )
+}
+
+type TierStep = { id: number; name: string; min_topup_usd: number; daily_tokens: number }
+
+// The tier a custom amount reaches, with the top-ups of the last 30 days counted in: a bar from
+// zero to the next tier's threshold, the part already topped up and the part this amount adds.
+function TierProgress(props: {
+  total: number
+  amount: number
+  tiers: TierStep[]
+  locale: string | undefined
+}) {
+  const { t } = useTranslation()
+  const { total, amount, locale } = props
+  if (amount <= 0 || props.tiers.length === 0) return null
+  const ladder = [...props.tiers].sort((a, b) => a.min_topup_usd - b.min_topup_usd)
+  const after = total + amount
+  const highestAt = (sum: number) =>
+    [...ladder].reverse().find((tier) => tier.min_topup_usd <= sum) ?? null
+  const current = highestAt(total)
+  const reached = highestAt(after)
+  const next = ladder.find((tier) => tier.min_topup_usd > after) ?? null
+  const target = next ? next.min_topup_usd : after
+  const share = (value: number) => `${Math.min(100, (value / target) * 100)}%`
+  const unlocks = reached !== null && reached.id !== current?.id
+
+  let headline = ''
+  if (unlocks) {
+    headline = t('Unlocks {{tier}} · {{tokens}} tokens a day', {
+      tier: reached.name,
+      tokens: formatNumber(reached.daily_tokens, locale),
+    })
+  } else if (next) {
+    headline = t('Not enough for {{tier}} yet', { tier: next.name })
+  } else {
+    headline = t('You are at the highest tier')
+  }
+  const rest = next
+    ? t('USD {{usd}} more for {{tier}}', {
+        usd: formatNumber(Math.ceil((next.min_topup_usd - after) * 100) / 100, locale),
+        tier: next.name,
+      })
+    : null
+
+  return (
+    <div className='grid max-w-md gap-1.5'>
+      <p className={cn('m-0 font-medium', unlocks && 'text-pass')}>{headline}</p>
+      <div
+        className='bg-muted flex h-2 overflow-hidden rounded-sm'
+        role='meter'
+        aria-valuemin={0}
+        aria-valuemax={target}
+        aria-valuenow={Math.min(after, target)}
+        aria-label={t('Top-ups of the last 30 days with this amount')}
+        aria-valuetext={rest ? `${headline}. ${rest}` : headline}
+      >
+        <div className='bg-foreground/40 h-full' style={{ width: share(total) }} />
+        <div
+          className='bg-foreground h-full'
+          style={{ width: share(Math.min(amount, Math.max(target - total, 0))) }}
+        />
+      </div>
+      <p className='text-muted-foreground m-0 text-[13px]'>
+        {t('USD {{total}} topped up in the last 30 days + USD {{amount}}', {
+          total: formatNumber(total, locale),
+          amount: formatNumber(amount, locale),
+        })}
+        {rest && ` · ${rest}`}
+      </p>
     </div>
   )
 }
