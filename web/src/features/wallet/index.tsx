@@ -293,7 +293,13 @@ export function Wallet(props: WalletProps) {
 
   // meteorite: users get the Observatory top-up page; admins keep the stock wallet below.
   if (userRole !== undefined && userRole < ROLE.ADMIN) {
-    return <MeteoriteTopupScreen user={user} loading={userLoading} />
+    return (
+      <MeteoriteTopupScreen
+        user={user}
+        loading={userLoading}
+        onBalanceChange={fetchUser}
+      />
+    )
   }
 
   return (
