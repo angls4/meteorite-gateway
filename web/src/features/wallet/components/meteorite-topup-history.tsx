@@ -138,6 +138,7 @@ function HistoryRow(props: {
     waiting: t('Waiting'),
     processing: t('Processing'),
     success: t('Paid'),
+    short: t('Paid less'),
     cancelled: t('Cancelled'),
     expired: t('Expired'),
     failed: t('Failed'),
@@ -146,6 +147,7 @@ function HistoryRow(props: {
     waiting: 'text-warning',
     processing: 'text-warning',
     success: 'text-pass',
+    short: 'text-warning',
     cancelled: 'text-muted-foreground',
     expired: 'text-muted-foreground',
     failed: 'text-fail-text',
@@ -156,6 +158,20 @@ function HistoryRow(props: {
   ]
     .filter(Boolean)
     .join(' · ')
+
+  // D-161: the balance got what the provider received, which can differ from the order.
+  let paidNote: string | null = null
+  if (item.paid_usd !== null && item.paid_usd !== item.amount_usd) {
+    paidNote =
+      item.paid_usd < item.amount_usd
+        ? t(
+            'ATLOS received {{paid}} of {{order}}, so your balance went up by {{paid}}.',
+            { paid: usd(item.paid_usd), order: usd(item.amount_usd) }
+          )
+        : t('ATLOS received {{paid}}, so your balance went up by {{paid}}.', {
+            paid: usd(item.paid_usd),
+          })
+  }
 
   const copy = async () => {
     try {
@@ -171,6 +187,16 @@ function HistoryRow(props: {
     <li className='border-line grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-b py-3 last:border-b-0'>
       <div className='grid min-w-0 gap-0.5'>
         <span className='font-mono font-medium tabular-nums'>{props.amount}</span>
+        {paidNote && (
+          <span
+            className={cn(
+              'text-[13px]',
+              item.outcome === 'short' ? 'text-warning' : 'text-muted-foreground'
+            )}
+          >
+            {paidNote}
+          </span>
+        )}
         <span className='text-muted-foreground text-[13px]'>
           {methodLabel[item.method]}
           {coin && ` · ${coin}`}

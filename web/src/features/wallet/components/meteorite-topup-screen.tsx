@@ -418,6 +418,11 @@ export function MeteoriteTopupScreen(props: {
               <p className='m-0'>
                 {t('Your wallet shows the network fee before you confirm.')}
               </p>
+              <p className='m-0'>
+                {t(
+                  'Send the full amount the payment page asks for. Your balance goes up by what ATLOS receives, so a smaller payment adds less.'
+                )}
+              </p>
             </>
           )}
           {belowMin && (
