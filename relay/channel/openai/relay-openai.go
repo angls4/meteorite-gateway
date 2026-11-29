@@ -146,6 +146,13 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 
 	info.StreamStatus.RequireTerminal()
 
+	// meteorite: a stream that ends with no text, reasoning or tool call is a failed attempt, so
+	// the request moves to the next channel (R-011) instead of ending as an empty reply.
+	if responseTextBuilder.Len() == 0 && toolCount == 0 {
+		logger.LogError(c, common.LogText("upstream stream ended with no reply"))
+		return nil, types.NewOpenAIError(fmt.Errorf("upstream stream ended with no reply"), types.ErrorCodeBadResponse, http.StatusBadGateway)
+	}
+
 	// 处理最后的响应
 	shouldSendLastResp := true
 	if err := handleLastResponse(lastStreamData, &responseId, &createAt, &systemFingerprint, &model, &usage,

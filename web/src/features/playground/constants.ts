@@ -81,6 +81,7 @@ export const ERROR_MESSAGES = {
   STREAM_START_ERROR: 'Error establishing connection',
   CONNECTION_CLOSED: 'Connection closed',
   INTERRUPTED: 'Generation was interrupted',
+  STREAM_ENDED_EARLY: 'The reply stopped before it finished. Try again.',
 } as const
 
 // Message action button styles

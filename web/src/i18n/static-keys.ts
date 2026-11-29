@@ -628,6 +628,7 @@ export const STATIC_I18N_KEYS = [
   'Error establishing connection',
   'Connection closed',
   'Generation was interrupted',
+  'The reply stopped before it finished. Try again.',
   'Note',
   'Tip',
   'Important',

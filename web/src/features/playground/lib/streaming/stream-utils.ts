@@ -64,6 +64,18 @@ export function parseStreamErrorDetails(data?: string): StreamErrorDetails {
   }
 }
 
+// An error the gateway sends as a data event inside the stream, before [DONE].
+export function parseStreamPayloadError(
+  data: string
+): StreamErrorDetails | null {
+  try {
+    const parsed = JSON.parse(data) as StreamErrorPayload
+    return parsed?.error ? parseStreamErrorDetails(data) : null
+  } catch {
+    return null
+  }
+}
+
 export function parseStreamMessageUpdates(data: string): StreamMessageUpdate[] {
   const chunk = JSON.parse(data) as ChatCompletionChunk
   const delta = chunk.choices?.[0]?.delta

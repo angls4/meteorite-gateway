@@ -28,6 +28,7 @@ import {
   isStreamDoneMessage,
   parseStreamErrorDetails,
   parseStreamMessageUpdates,
+  parseStreamPayloadError,
 } from '../lib'
 import type { ChatCompletionRequest } from '../types'
 
@@ -120,6 +121,12 @@ export function createStreamRequestController(
         return
       }
 
+      const streamError = parseStreamPayloadError(data)
+      if (streamError) {
+        handleError(streamError.errorMessage, streamError.errorCode)
+        return
+      }
+
       try {
         const updates = parseStreamMessageUpdates(data)
 
@@ -152,6 +159,9 @@ export function createStreamRequestController(
 
       if (errorMessage) {
         handleError(errorMessage)
+      } else if (isStreamClosedReadyState(event.readyState)) {
+        // Closed with a 200 but no [DONE]: the reply was cut off.
+        handleError(ERROR_MESSAGES.STREAM_ENDED_EARLY)
       }
     })
 
