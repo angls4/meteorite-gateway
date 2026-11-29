@@ -1,7 +1,9 @@
 // meteorite: the top-up page of a user in the Observatory design system (TopUpScreen): amount
 // chips with the tier each one unlocks, the payment method, the charge in words, the notice that
-// balance is not refundable, and the balance beside the form. Admins keep the stock wallet.
-import { useQuery } from '@tanstack/react-query'
+// balance is not refundable, and the balance beside the form. QRIS (D-156) and crypto through ATLOS
+// (D-106) start a payment through the verification backend. Admins keep the stock wallet.
+import { useMutation, useQuery } from '@tanstack/react-query'
+import type { AxiosError } from 'axios'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -10,24 +12,59 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useMyRewards } from '@/features/meteorite-rewards/api'
+import { useStatus } from '@/hooks/use-status'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
+import {
+  getQrisPending,
+  startCrypto,
+  startQris,
+} from '../meteorite-qris-api'
 import type { UserWalletData } from '../types'
 import { MeteoriteTopupLink } from './meteorite-topup-link'
 
 type Method = 'qris' | 'crypto'
 
+// meteorite: QRIS is for Indonesia only, so people on Indonesian time zones start on QRIS and everyone
+// else starts on crypto. The time zone is a guess from the browser, and the user can switch.
+const INDONESIAN_TIME_ZONES = new Set([
+  'Asia/Jakarta',
+  'Asia/Pontianak',
+  'Asia/Makassar',
+  'Asia/Jayapura',
+])
+function defaultMethod(): Method {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    return INDONESIAN_TIME_ZONES.has(zone) ? 'qris' : 'crypto'
+  } catch {
+    return 'crypto'
+  }
+}
+
 // Minimum top-up per method, in USD (QRIS from USD 2, crypto from USD 1).
 const METHOD_MIN_USD: Record<Method, number> = { qris: 2, crypto: 1 }
+// The fee the user pays on a QRIS charge, on top of the rupiah amount (D-156). The backend uses the
+// same percentage and rounds up to a whole rupiah.
+const QRIS_FEE_PERCENT = 5
 const PRESET_USD = [5, 10, 25, 100]
 const SEVEN_DAYS = 7 * 24 * 60 * 60
 
 function usd(value: number): string {
   return Number.isInteger(value) ? `USD ${value}` : `USD ${value.toFixed(2)}`
+}
+
+// The message the backend or the gateway sent, or the fallback when there is none.
+function errorText(err: unknown, fallback: string): string {
+  const data = (err as AxiosError<{ detail?: unknown; message?: unknown }>)
+    .response?.data
+  if (typeof data?.detail === 'string') return data.detail
+  if (typeof data?.message === 'string') return data.message
+  return fallback
 }
 
 export function MeteoriteTopupScreen(props: {
@@ -39,7 +76,45 @@ export function MeteoriteTopupScreen(props: {
   const rewards = useMyRewards()
   const [amount, setAmount] = useState<number | null>(5)
   const [custom, setCustom] = useState('')
-  const [method, setMethod] = useState<Method>('qris')
+  const [method, setMethod] = useState<Method>(defaultMethod)
+  // The fixed rupiah rate the admin set; QRIS shows the rupiah amount only once it is known.
+  const { status } = useStatus()
+  const qrisRate = Number(status?.qris_idr_per_usd) || 0
+  const formatIdr = (value: number) =>
+    new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(value)
+
+  // Payments still waiting, so the user can continue one after closing the tab.
+  const pending = useQuery({
+    queryKey: ['meteorite', 'qris', 'pending'],
+    queryFn: getQrisPending,
+    staleTime: 15 * 1000,
+  })
+  const pendingList = pending.data?.pending ?? []
+
+  // The payment page takes over this tab; the user returns to the wallet through the pending list.
+  const start = useMutation({
+    mutationFn: (value: number) => startQris(value),
+    onSuccess: (data) => {
+      window.location.assign(data.payment_url)
+    },
+  })
+  const cryptoStart = useMutation({
+    mutationFn: (value: number) => startCrypto(value),
+    onSuccess: (data) => {
+      window.location.assign(data.payment_url)
+    },
+  })
+  const failedMessage = t('Could not start the payment. Try again in a moment.')
+  let startError = ''
+  if (method === 'qris' && start.isError) {
+    startError = errorText(start.error, failedMessage)
+  } else if (method === 'crypto' && cryptoStart.isError) {
+    startError = errorText(cryptoStart.error, failedMessage)
+  }
 
   // Average use of the last seven days, for the "about N days left" line.
   const usage = useQuery({
@@ -64,6 +139,18 @@ export function MeteoriteTopupScreen(props: {
   const chosen = amount ?? (Number.parseFloat(custom) || 0)
   const methodMin = METHOD_MIN_USD[method]
   const belowMin = chosen > 0 && chosen < methodMin
+  const wholeOnly = method === 'qris' && chosen > 0 && !Number.isInteger(chosen)
+
+  // The charge in rupiah: the USD amount at the admin rate, plus the fee the user pays.
+  const qrisReady = method === 'qris' && qrisRate > 0 && Number.isInteger(chosen)
+  const baseIdr = qrisReady ? chosen * qrisRate : 0
+  const feeIdr = Math.ceil((baseIdr * QRIS_FEE_PERCENT) / 100)
+  const totalIdr = baseIdr + feeIdr
+
+  const canPayQris =
+    method === 'qris' && qrisReady && chosen >= methodMin && !start.isPending
+  const canPayCrypto =
+    method === 'crypto' && chosen >= methodMin && !cryptoStart.isPending
 
   const quota = props.user?.quota ?? 0
   const weekUse = usage.data ?? 0
@@ -86,6 +173,22 @@ export function MeteoriteTopupScreen(props: {
 
   const customActive = amount === null
 
+  let payLabel = t('Pay with QRIS')
+  if (start.isPending || cryptoStart.isPending) {
+    payLabel = t('Opening payment…')
+  } else if (qrisReady) {
+    payLabel = t('Pay {{idr}} with QRIS', { idr: formatIdr(totalIdr) })
+  } else if (method === 'crypto') {
+    payLabel = t('Pay {{usd}} with crypto', { usd: usd(chosen) })
+  }
+
+  let payNote = t('The payment page opens in this tab.')
+  if (method === 'qris' && qrisRate <= 0) {
+    payNote = t('Payment is not available right now.')
+  } else if (method === 'qris') {
+    payNote = t('You pay the total shown above. The payment page opens in this tab.')
+  }
+
   return (
     <div className='mx-auto box-border grid w-full max-w-[1200px] gap-6 px-8 pt-8 pb-12 text-sm max-lg:px-4 max-lg:pt-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start'>
       <section
@@ -103,6 +206,30 @@ export function MeteoriteTopupScreen(props: {
             {t('Minimum USD 2 with QRIS · USD 1 with crypto')}
           </p>
         </div>
+
+        {pendingList.length > 0 && (
+          <div
+            role='status'
+            className='bg-bg-sunken grid gap-2 rounded-md px-4 py-3'
+          >
+            <p className='m-0 font-semibold'>{t('Waiting for payment')}</p>
+            {pendingList.map((item) => (
+              <p key={item.id} className='m-0 flex flex-wrap items-center gap-x-3 gap-y-1'>
+                <span className='font-mono tabular-nums'>
+                  {item.total_idr
+                    ? `${usd(item.amount_usd)} · ${formatIdr(item.total_idr)}`
+                    : `${usd(item.amount_usd)} · ${t('crypto')}`}
+                </span>
+                <a
+                  href={item.payment_url}
+                  className='text-foreground font-medium underline underline-offset-4'
+                >
+                  {t('Continue to payment')}
+                </a>
+              </p>
+            ))}
+          </div>
+        )}
 
         <fieldset className='m-0 grid min-w-0 gap-3 border-0 p-0'>
           <legend className='mb-2 text-sm font-semibold'>{t('Amount')}</legend>
@@ -156,7 +283,7 @@ export function MeteoriteTopupScreen(props: {
                 type='number'
                 inputMode='decimal'
                 min={methodMin}
-                step='0.01'
+                step={method === 'qris' ? '1' : '0.01'}
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
                 className='h-10 max-w-48 font-mono tabular-nums'
@@ -169,14 +296,14 @@ export function MeteoriteTopupScreen(props: {
           <legend className='mb-2 text-sm font-semibold'>{t('Method')}</legend>
           <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
             <MethodChip
-              label='QRIS'
+              label='QRIS (Indonesia Only)'
               detail={t('Pay in rupiah with any bank or e-wallet app')}
               minUsd={METHOD_MIN_USD.qris}
               selected={method === 'qris'}
               onSelect={() => setMethod('qris')}
             />
             <MethodChip
-              label={t('Crypto')}
+              label='Crypto'
               detail={t('Pay from your wallet with ATLOS')}
               minUsd={METHOD_MIN_USD.crypto}
               selected={method === 'crypto'}
@@ -193,11 +320,22 @@ export function MeteoriteTopupScreen(props: {
                   usd: usd(chosen),
                 })}
               </p>
-              <p className='m-0'>
-                {t(
-                  'The rupiah amount is shown when you start the payment. No extra fee.'
-                )}
-              </p>
+              {qrisRate > 0 ? (
+                <dl className='m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono tabular-nums'>
+                  <dt>{t('Rupiah at 1 USD = {{rate}}', { rate: formatIdr(qrisRate) })}</dt>
+                  <dd className='m-0 text-right'>{qrisReady ? formatIdr(baseIdr) : '—'}</dd>
+                  <dt>{t('Fee, {{percent}}%', { percent: QRIS_FEE_PERCENT })}</dt>
+                  <dd className='m-0 text-right'>{qrisReady ? formatIdr(feeIdr) : '—'}</dd>
+                  <dt className='text-foreground font-semibold'>{t('You pay')}</dt>
+                  <dd className='text-foreground m-0 text-right font-semibold'>
+                    {qrisReady ? formatIdr(totalIdr) : '—'}
+                  </dd>
+                </dl>
+              ) : (
+                <p className='m-0'>
+                  {t('The rupiah amount shows once the rate is available.')}
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -218,6 +356,11 @@ export function MeteoriteTopupScreen(props: {
               })}
             </p>
           )}
+          {wholeOnly && (
+            <p role='alert' className='text-fail-text m-0'>
+              {t('QRIS takes whole dollars.')}
+            </p>
+          )}
         </div>
 
         <div className='grid gap-3'>
@@ -227,21 +370,40 @@ export function MeteoriteTopupScreen(props: {
             </strong>{' '}
             {t('Top up only what you will use.')}
           </p>
-          {/* No payment provider is connected to this page yet, so the pay button stays off. */}
-          <Button
-            type='button'
-            disabled
-            aria-describedby='topup-pay-note'
-            className='h-10 w-full justify-center sm:w-auto'
-          >
-            {method === 'qris' ? t('Pay with QRIS') : t('Pay with crypto')}
-          </Button>
+          {method === 'qris' ? (
+            <Button
+              type='button'
+              disabled={!canPayQris}
+              aria-busy={start.isPending}
+              aria-describedby='topup-pay-note'
+              onClick={() => start.mutate(chosen)}
+              className='h-10 w-full justify-center sm:w-auto'
+            >
+              {payLabel}
+            </Button>
+          ) : (
+            <Button
+              type='button'
+              disabled={!canPayCrypto}
+              aria-busy={cryptoStart.isPending}
+              aria-describedby='topup-pay-note'
+              onClick={() => cryptoStart.mutate(chosen)}
+              className='h-10 w-full justify-center sm:w-auto'
+            >
+              {payLabel}
+            </Button>
+          )}
           <p
             id='topup-pay-note'
             className='text-muted-foreground m-0 text-[13px]'
           >
-            {t('Payment is not available yet.')}
+            {payNote}
           </p>
+          {startError && (
+            <p role='alert' className='text-fail-text m-0'>
+              {startError}
+            </p>
+          )}
         </div>
 
         {/* Test top-up for development only; shown while the service has it turned on. */}

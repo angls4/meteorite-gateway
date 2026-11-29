@@ -31,6 +31,8 @@ const apiKeySearchSchema = z.object({
     .catch([]),
   filter: z.string().optional().catch(''),
   token: z.string().optional().catch(''),
+  // meteorite: /keys?create=true opens the create dialog (the Rewards page links here)
+  create: z.boolean().optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_authenticated/keys/')({

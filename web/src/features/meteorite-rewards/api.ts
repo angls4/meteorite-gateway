@@ -20,6 +20,16 @@ export type RewardPool = {
   size_tokens: number
   models: string[]
   tier_ids: number[]
+  // meteorite: R-088. The pool gives tokens from started_at until ends_at and refills every
+  // interval_days from started_at; no interval_days is a pool saved before schedules, which refills
+  // every Monday at 00:01 UTC; 0 never refills.
+  started_at?: number
+  ends_at?: number
+  interval_days?: number
+  // meteorite: D-153, set when a pool ends; an ended pool gives no tokens
+  ended_at?: number
+  given_tokens?: number
+  given_users?: number
 }
 
 export type FreeKey = {
@@ -58,6 +68,10 @@ export type MyRewards = {
     size_tokens: number
     used_tokens: number
     models: string[] | null
+    // meteorite: R-089, the pool's own schedule (RFC 3339, null when there is none)
+    interval_days: number
+    next_refill_at: string | null
+    ends_at: string | null
   }[]
   free_key: FreeKey | null
   // meteorite: the whole tier ladder and the pools that open at a higher tier (RewardsScreen)
@@ -74,6 +88,21 @@ export type MyRewards = {
     size_tokens: number
     models: string[] | null
     opens_at_tier: string
+    interval_days: number
+    next_refill_at: string | null
+    ends_at: string | null
+  }[]
+  // meteorite: R-089, pools scheduled to start later, soonest first
+  upcoming_pools?: {
+    id: number
+    name: string
+    shape: PoolShapeName
+    size_tokens: number
+    models: string[] | null
+    tiers: string[]
+    starts_at: string | null
+    ends_at: string | null
+    interval_days: number
   }[]
 }
 

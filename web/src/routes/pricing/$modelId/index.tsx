@@ -21,6 +21,8 @@ import z from 'zod'
 
 import { ModelDetails } from '@/features/pricing/components/model-details'
 import { getModuleAccessForGuard } from '@/lib/nav-modules'
+import { meteoriteSiteUrl } from '@/lib/meteorite-site'
+import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 const modelDetailsSearchSchema = z.object({
@@ -38,7 +40,13 @@ const modelDetailsSearchSchema = z.object({
 
 export const Route = createFileRoute('/pricing/$modelId/')({
   validateSearch: modelDetailsSearchSchema,
-  beforeLoad: async ({ context, location }) => {
+  beforeLoad: async ({ params, context, location }) => {
+    // meteorite: the Models page lives on meteorite.run (D-148); only admins keep this page, for
+    // groups and ratios. The root route has already resolved the session at this point.
+    const role = useAuthStore.getState().auth.user?.role ?? 0
+    if (role < ROLE.ADMIN) {
+      throw redirect({ href: meteoriteSiteUrl(`/models/${encodeURIComponent(params.modelId)}`), reloadDocument: true })
+    }
     const access = await getModuleAccessForGuard(context.queryClient, 'pricing')
     if (!access.enabled) {
       throw redirect({ to: '/' })

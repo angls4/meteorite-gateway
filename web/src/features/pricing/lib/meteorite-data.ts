@@ -30,6 +30,10 @@ export type Row = {
   report: Report | null
   free: boolean
   pools: string[]
+  /** Admin view only: never rendered for users (D-048). */
+  groups: string[]
+  perRequest: boolean
+  endpoints: string[]
 }
 
 export function useModelPrices() {

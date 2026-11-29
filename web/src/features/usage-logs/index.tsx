@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { getRouteApi, Link, Navigate, useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -29,7 +29,6 @@ import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { UserInfoDialog } from './components/dialogs/user-info-dialog'
-import { MeteoriteUsage } from './components/meteorite-usage'
 import {
   type LogsViewScope,
   UsageLogsProvider,
@@ -132,6 +131,13 @@ function UsageLogsContent() {
           {t(pageMeta.titleKey)}
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
+          {/* meteorite: admins keep these logs and reach their own Usage page from here (D-157) */}
+          <Link
+            to='/usage'
+            className='text-muted-foreground hover:text-foreground me-2 text-sm underline underline-offset-2'
+          >
+            {t('My usage')}
+          </Link>
           {canManageScope && (
             <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
               <TabsList>
@@ -189,9 +195,9 @@ function UsageLogsContent() {
 }
 
 export function UsageLogs() {
-  // meteorite: users get the Observatory usage page (UsageScreen); admins keep new-api's logs
+  // meteorite: users have the Observatory Usage page at /usage (D-157); admins keep new-api's logs
   const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
-  if (!isAdmin) return <MeteoriteUsage />
+  if (!isAdmin) return <Navigate to='/usage' replace />
   return (
     <UsageLogsProvider>
       <UsageLogsContent />

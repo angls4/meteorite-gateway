@@ -141,7 +141,7 @@ export function MeteoriteOverview() {
     {
       label: t('Set it up in your tool'),
       help: t(
-        'Change the base URL and key in Claude Code, Cursor, Cline or an SDK.'
+        'Change the base URL and key in Claude Code, Cursor, Cline, OpenCode or an SDK.'
       ),
       done: firstCall,
       action: { href: '#quickstart', label: t('See how to set up') },
@@ -379,30 +379,77 @@ export function Quickstart({
   const { t } = useTranslation()
   const modelName = model || '[model]'
   const key = t('[your key]')
-  const tabs = [
+  const openCodeConfig = `{\n  "$schema": "https://opencode.ai/config.json",\n  "providers": {\n    "meteorite": {\n      "name": "meteorite",\n      "package": "@opencode/ai/providers/openai-compatible",\n      "env": ["METEORITE_API_KEY"],\n      "settings": { "baseURL": "${baseUrl}/v1" },\n      "models": {\n        "${modelName}": { "name": "${modelName}" }\n      }\n    }\n  }\n}`
+  // Every tab: an intro line, the code to copy, and a check that the key works. The same seven
+  // tools and order as the quickstart on meteorite.run/docs.
+  const tabs: {
+    id: string
+    label: string
+    intro: string
+    code: string
+    config?: string
+    check: string
+  }[] = [
     {
       id: 'claude',
       label: 'Claude Code',
+      intro: t('In your terminal, before you run claude:'),
       code: `export ANTHROPIC_BASE_URL=${baseUrl}\nexport ANTHROPIC_AUTH_TOKEN=${key}\nclaude`,
-      check: t('Run /status and check that the base URL shows {{url}}.', {
-        url: baseUrl,
-      }),
+      check: t(
+        'Run /status and make sure the base URL shows {{url}}. If it does, the key works.',
+        { url: baseUrl }
+      ),
+    },
+    {
+      id: 'cursor',
+      label: 'Cursor',
+      intro: t(
+        'In Cursor: Settings → Models. Enter the OpenAI API Key, turn on Override OpenAI Base URL, then add the model below. The override applies to every model except Claude and Gemini, so turn it off again to use Cursor\'s own models.'
+      ),
+      code: `Override OpenAI Base URL: ${baseUrl}/v1\nOpenAI API Key: ${key}\nModel: ${modelName}`,
+      check: t('Click Verify. If Cursor answers, the key works.'),
+    },
+    {
+      id: 'cline',
+      label: 'Cline',
+      intro: t(
+        'In Cline: choose OpenAI Compatible as the API Provider, then fill in the Base URL, API Key and Model ID below.'
+      ),
+      code: `Base URL: ${baseUrl}/v1\nAPI Key: ${key}\nModel ID: ${modelName}`,
+      check: t(
+        'Send one message in Cline. If an answer comes back, the key works.'
+      ),
+    },
+    {
+      id: 'opencode',
+      label: 'OpenCode',
+      intro: t(
+        'In OpenCode: save this config as opencode.jsonc in your project folder, then export the key in your terminal before you run opencode.'
+      ),
+      code: `export METEORITE_API_KEY=${key}\nopencode`,
+      config: openCodeConfig,
+      check: t(
+        'Run opencode, then pick the model from meteorite. If the model answers, the key works.'
+      ),
     },
     {
       id: 'openai',
       label: 'OpenAI SDK',
+      intro: t('In a Python file, use the OpenAI SDK:'),
       code: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${baseUrl}/v1",\n    api_key="${key}",\n)\nreply = client.chat.completions.create(\n    model="${modelName}",\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(reply.choices[0].message.content)`,
       check: t('Run the script. If the answer prints, the key works.'),
     },
     {
       id: 'anthropic',
       label: 'Anthropic SDK',
+      intro: t('In a Python file, use the Anthropic SDK:'),
       code: `import anthropic\n\nclient = anthropic.Anthropic(\n    base_url="${baseUrl}",\n    api_key="${key}",\n)\nreply = client.messages.create(\n    model="${modelName}",\n    max_tokens=256,\n    messages=[{"role": "user", "content": "Hello"}],\n)\nprint(reply.content[0].text)`,
       check: t('Run the script. If the answer prints, the key works.'),
     },
     {
       id: 'curl',
       label: 'curl',
+      intro: t('In your terminal:'),
       code: `curl ${baseUrl}/v1/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${modelName}", "messages": [{"role": "user", "content": "Hello"}]}'`,
       check: t('If the response contains choices, the key works.'),
     },
@@ -425,6 +472,7 @@ export function Quickstart({
       </TabsList>
       {tabs.map((tab) => (
         <TabsContent key={tab.id} value={tab.id} className='min-w-0'>
+          <p className='text-muted-foreground mt-3 mb-3 text-sm'>{tab.intro}</p>
           <div className='bg-muted border-border relative flex min-w-0 flex-col-reverse rounded-md border sm:block'>
             <pre
               tabIndex={0}
@@ -437,6 +485,20 @@ export function Quickstart({
               <CopyButton value={tab.code} aria-label={t('Copy')} />
             </div>
           </div>
+          {tab.config && (
+            <div className='bg-muted border-border relative mt-3 flex min-w-0 flex-col-reverse rounded-md border sm:block'>
+              <pre
+                tabIndex={0}
+                aria-label={t('Code for {{tool}}', { tool: 'opencode.jsonc' })}
+                className='focus-visible:outline-ring m-0 overflow-x-auto p-4 font-mono text-[13px] leading-5 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:pe-24'
+              >
+                <code>{tab.config}</code>
+              </pre>
+              <div className='self-end p-2 sm:absolute sm:top-0 sm:right-0'>
+                <CopyButton value={tab.config} aria-label={t('Copy')} />
+              </div>
+            </div>
+          )}
           <p className='text-muted-foreground mt-3 mb-0 text-sm'>{tab.check}</p>
         </TabsContent>
       ))}

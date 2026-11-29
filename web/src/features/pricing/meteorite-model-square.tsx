@@ -19,13 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 // meteorite: the model list of the Observatory design system (ModelSquare, ModelTable) at
 // /pricing: every model with what a user pays, the gap to the official price with its source and
 // date, the latest check and whether free tokens cover it (R-056, R-059, R-041). A failed model
-// stays listed. No group, ratio or router name is shown (D-048).
+// stays listed. No group, ratio or router name is shown to users (D-048); an admin also gets the
+// groups with their ratios, the billing type and the endpoints.
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
+import { meteoriteSiteUrl } from '@/lib/meteorite-site'
 
 import {
   pct,
@@ -43,10 +45,20 @@ import type { PricingModel } from './types'
 const choiceClass =
   'text-muted-foreground hover:bg-card hover:text-foreground flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-sm has-[input:checked]:bg-card has-[input:checked]:text-foreground has-[input:checked]:font-semibold has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-ring max-sm:min-h-11'
 
+export type ModelSquareAdmin = {
+  groupRatio: Record<string, number>
+  groups: string[]
+}
+
+const ratioText = (ratio: number | undefined) =>
+  ratio == null ? '' : `×${Number(ratio.toFixed(4))}`
+
 export function MeteoriteModelSquare(props: {
   models: PricingModel[]
   isLoading: boolean
+  admin?: ModelSquareAdmin
 }) {
+  const admin = props.admin
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const prices = useModelPrices()
@@ -57,6 +69,9 @@ export function MeteoriteModelSquare(props: {
   const [vendor, setVendor] = useState('')
   const [check, setCheck] = useState('')
   const [freeOnly, setFreeOnly] = useState('')
+  const [group, setGroup] = useState('')
+  const [billing, setBilling] = useState('')
+  const [endpoint, setEndpoint] = useState('')
   const [sort, setSort] = useState<'name' | 'input' | 'output'>('name')
   const [unit, setUnit] = useState<'1m' | '1k'>('1m')
   const [view, setView] = useState<'table' | 'cards'>('table')
@@ -78,12 +93,19 @@ export function MeteoriteModelSquare(props: {
         report: byModel.get(modelKey(m.model_name)) ?? null,
         free: inPools.length > 0,
         pools: inPools,
+        groups: m.enable_groups ?? [],
+        perRequest: m.quota_type === 1,
+        endpoints: m.supported_endpoint_types ?? [],
       }
     })
   }, [props.models, prices.data, reports.data, pools.data])
 
   const vendors = useMemo(
     () => [...new Set(rows.map((r) => r.vendor).filter(Boolean))].sort(),
+    [rows]
+  )
+  const endpoints = useMemo(
+    () => [...new Set(rows.flatMap((r) => r.endpoints))].sort(),
     [rows]
   )
 
@@ -112,6 +134,15 @@ export function MeteoriteModelSquare(props: {
       if (freeOnly === 'no' && r.free) {
         return false
       }
+      if (group && !r.groups.includes(group)) {
+        return false
+      }
+      if (billing && (billing === 'request') !== r.perRequest) {
+        return false
+      }
+      if (endpoint && !r.endpoints.includes(endpoint)) {
+        return false
+      }
       return true
     })
     const value = (r: Row) =>
@@ -119,14 +150,19 @@ export function MeteoriteModelSquare(props: {
     return [...list].sort((a, b) =>
       sort === 'name' ? a.name.localeCompare(b.name) : value(a) - value(b)
     )
-  }, [rows, search, vendor, check, freeOnly, sort])
+  }, [rows, search, vendor, check, freeOnly, group, billing, endpoint, sort])
 
-  const filtered = Boolean(search || vendor || check || freeOnly)
+  const filtered = Boolean(
+    search || vendor || check || freeOnly || group || billing || endpoint
+  )
   const clear = () => {
     setSearch('')
     setVendor('')
     setCheck('')
     setFreeOnly('')
+    setGroup('')
+    setBilling('')
+    setEndpoint('')
   }
 
   const money = (usdPer1m: number | undefined) => {
@@ -232,7 +268,7 @@ export function MeteoriteModelSquare(props: {
     return (
       <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
         <a
-          href={`https://meteorite.run/laporan/${r.report.id}`}
+          href={meteoriteSiteUrl(`/reports/${r.report.id}`)}
           className={cn(
             'inline-flex h-6 items-center gap-1.5 rounded-sm border px-2 font-mono text-xs whitespace-nowrap',
             result === 'pass' && 'text-pass border-current',
@@ -259,6 +295,25 @@ export function MeteoriteModelSquare(props: {
       </span>
     )
   }
+
+  const groupList = (r: Row) =>
+    r.groups.length
+      ? r.groups
+          .map((g) =>
+            [g, admin ? ratioText(admin.groupRatio[g]) : '']
+              .filter(Boolean)
+              .join(' ')
+          )
+          .join(', ')
+      : '–'
+
+  // Admin only: the groups with their ratios and the billing type under the model name. Kept
+  // inside the model cell so the table is as wide as a user's; the name opens new-api's admin page.
+  const adminLine = (r: Row) => (
+    <span className='text-muted-foreground mt-1 block font-mono text-xs font-normal whitespace-nowrap'>
+      {groupList(r)} · {r.perRequest ? t('Per request') : t('Per token')}
+    </span>
+  )
 
   const filters = (
     <div className='grid gap-6'>
@@ -328,6 +383,84 @@ export function MeteoriteModelSquare(props: {
           </label>
         ))}
       </fieldset>
+      {admin && (
+        <>
+          <fieldset className='m-0 grid gap-0.5 border-0 p-0'>
+            <legend className='mb-2 p-0 text-sm font-semibold'>
+              {t('Groups')}
+            </legend>
+            {['', ...admin.groups].map((g) => (
+              <label key={g || 'all'} className={choiceClass}>
+                <input
+                  type='radio'
+                  name='mt-group'
+                  className='sr-only'
+                  checked={group === g}
+                  onChange={() => setGroup(g)}
+                />
+                <span>{g || t('All')}</span>
+                <span className='font-mono text-xs'>
+                  {g ? ratioText(admin.groupRatio[g]) : rows.length}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className='m-0 grid gap-0.5 border-0 p-0'>
+            <legend className='mb-2 p-0 text-sm font-semibold'>
+              {t('Billing')}
+            </legend>
+            {[
+              ['', t('All')],
+              ['token', t('Per token')],
+              ['request', t('Per request')],
+            ].map(([v, label]) => (
+              <label key={v || 'all'} className={choiceClass}>
+                <input
+                  type='radio'
+                  name='mt-billing'
+                  className='sr-only'
+                  checked={billing === v}
+                  onChange={() => setBilling(v)}
+                />
+                <span>{label}</span>
+                <span className='font-mono text-xs'>
+                  {
+                    rows.filter(
+                      (r) => !v || (v === 'request') === r.perRequest
+                    ).length
+                  }
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {endpoints.length > 1 && (
+            <fieldset className='m-0 grid gap-0.5 border-0 p-0'>
+              <legend className='mb-2 p-0 text-sm font-semibold'>
+                {t('Endpoint')}
+              </legend>
+              {['', ...endpoints].map((e) => (
+                <label key={e || 'all'} className={choiceClass}>
+                  <input
+                    type='radio'
+                    name='mt-endpoint'
+                    className='sr-only'
+                    checked={endpoint === e}
+                    onChange={() => setEndpoint(e)}
+                  />
+                  <span className={e ? 'font-mono' : undefined}>
+                    {e || t('All')}
+                  </span>
+                  <span className='font-mono text-xs'>
+                    {e
+                      ? rows.filter((r) => r.endpoints.includes(e)).length
+                      : rows.length}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </>
+      )}
     </div>
   )
 
@@ -346,7 +479,7 @@ export function MeteoriteModelSquare(props: {
   )
 
   return (
-    <div className='mx-auto box-border w-full max-w-[1200px] px-8 pt-12 pb-16 max-lg:px-4 max-lg:pt-8'>
+    <div className='mx-auto box-border w-full max-w-[1320px] px-8 pt-12 pb-16 max-lg:px-4 max-lg:pt-8'>
       <div className='mb-8 grid max-w-[720px] gap-3'>
         <h1 className='m-0 text-[40px] leading-[44px] font-semibold tracking-[-0.015em] text-balance max-lg:text-[30px] max-lg:leading-[34px]'>
           {t('Models, prices and checks')}
@@ -359,6 +492,13 @@ export function MeteoriteModelSquare(props: {
             }
           )}
         </p>
+        {admin && (
+          <p className='text-muted-foreground m-0 font-mono text-xs'>
+            {t(
+              'Admin view: groups, ratios and endpoints are shown only to admins.'
+            )}
+          </p>
+        )}
         <label htmlFor='mt-model-search' className='sr-only'>
           {t('Search models')}
         </label>
@@ -571,7 +711,7 @@ export function MeteoriteModelSquare(props: {
                       >
                         <th
                           scope='row'
-                          className='h-12 px-3 text-left font-mono text-sm font-medium whitespace-nowrap'
+                          className='h-12 px-3 py-2 text-left font-mono text-sm font-medium whitespace-nowrap'
                         >
                           <Link
                             to='/pricing/$modelId'
@@ -580,6 +720,7 @@ export function MeteoriteModelSquare(props: {
                           >
                             {r.name}
                           </Link>
+                          {admin && adminLine(r)}
                         </th>
                         <td className='px-3 text-right font-mono whitespace-nowrap tabular-nums'>
                           {money(r.price?.input)}
@@ -601,7 +742,7 @@ export function MeteoriteModelSquare(props: {
                     'Prices follow router and official prices and change automatically; each request is charged at the price in effect when it is made.'
                   )}{' '}
                   <a
-                    href='https://meteorite.run/cara-kami-mengecek'
+                    href={meteoriteSiteUrl('/how-we-check')}
                     className='text-accent-text underline underline-offset-3'
                   >
                     {t('How we check, and what checks cannot prove')}
@@ -665,6 +806,7 @@ export function MeteoriteModelSquare(props: {
                       <span className='text-sm'>
                         {t('Free tokens')}: {r.free ? t('Yes') : t('No')}
                       </span>
+                      {admin && adminLine(r)}
                       <Link
                         to='/pricing/$modelId'
                         params={{ modelId: r.name }}

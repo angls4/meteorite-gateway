@@ -44,7 +44,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { register, wechatLoginByCode } from '@/features/auth/api'
-import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { registerFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
@@ -57,6 +56,7 @@ import {
 import { METEORITE_NEWS_OPT_IN_KEY } from '@/features/profile/lib/meteorite-news-opt-in'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
+import { meteoriteSiteUrl } from '@/lib/meteorite-site'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
@@ -68,17 +68,15 @@ export function SignUpForm({
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [verificationCode, setVerificationCode] = useState('')
+  // meteorite: one required consent, to the Terms and the Privacy Policy of meteorite.run
   const [agreedToLegal, setAgreedToLegal] = useState(false)
-  // meteorite: a second, separate consent: account data is processed on servers in the United States.
-  const [agreedToUsProcessing, setAgreedToUsProcessing] = useState(false)
   const [newsOptIn, setNewsOptIn] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
   const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
-  const legalConsentErrorMessage = t('Please agree to the legal terms first')
-  const usProcessingConsentErrorMessage = t(
-    'Please agree to data processing in the United States first'
+  const legalConsentErrorMessage = t(
+    'Please agree to the Terms and Privacy Policy first'
   )
 
   const { status } = useStatus()
@@ -117,9 +115,6 @@ export function SignUpForm({
 
   const emailValue = form.watch('email')
   const emailVerificationRequired = !!status?.email_verification
-  const hasUserAgreement = Boolean(status?.user_agreement_enabled)
-  const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-  const requiresLegalConsent = hasUserAgreement || hasPrivacyPolicy
   const oauthRegisterEnabled =
     status?.oauth_register_enabled ??
     status?.data?.oauth_register_enabled ??
@@ -142,14 +137,6 @@ export function SignUpForm({
   }, [status])
 
   useEffect(() => {
-    if (requiresLegalConsent) {
-      setAgreedToLegal(false)
-    } else {
-      setAgreedToLegal(true)
-    }
-  }, [requiresLegalConsent])
-
-  useEffect(() => {
     const aff = new URLSearchParams(window.location.search).get('aff')?.trim()
     if (aff) {
       saveAffiliateCode(aff)
@@ -157,13 +144,8 @@ export function SignUpForm({
   }, [])
 
   async function onSubmit(data: z.infer<typeof registerFormSchema>) {
-    if (requiresLegalConsent && !agreedToLegal) {
+    if (!agreedToLegal) {
       toast.error(legalConsentErrorMessage)
-      return
-    }
-
-    if (!agreedToUsProcessing) {
-      toast.error(usProcessingConsentErrorMessage)
       return
     }
 
@@ -215,7 +197,7 @@ export function SignUpForm({
   }
 
   const handleOpenWeChatDialog = () => {
-    if (requiresLegalConsent && !agreedToLegal) {
+    if (!agreedToLegal) {
       toast.error(legalConsentErrorMessage)
       return
     }
@@ -277,7 +259,7 @@ export function SignUpForm({
         {oauthRegisterEnabled && (
           <OAuthProviders
             status={status}
-            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
+            disabled={isLoading || !agreedToLegal}
             onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
             isWeChatLoading={isWeChatSubmitting}
           />
@@ -406,24 +388,32 @@ export function SignUpForm({
           </div>
         )}
 
-        <LegalConsent
-          status={status}
-          checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
-        />
-
-        {/* meteorite: the second required consent, separate from the terms */}
         <label className='flex items-start gap-3 text-sm leading-5'>
           <Checkbox
-            checked={agreedToUsProcessing}
-            onCheckedChange={(value) => setAgreedToUsProcessing(value === true)}
+            checked={agreedToLegal}
+            onCheckedChange={(value) => setAgreedToLegal(value === true)}
             className='mt-0.5'
           />
           <span>
-            {t(
-              'I agree that my account data is processed on servers in the United States.'
-            )}{' '}
-            {t('Required.')}
+            {t('I have read and agree to the')}{' '}
+            <a
+              href={meteoriteSiteUrl('/terms')}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='text-accent-text underline underline-offset-4'
+            >
+              {t('Terms')}
+            </a>{' '}
+            {t('and')}{' '}
+            <a
+              href={meteoriteSiteUrl('/privacy')}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='text-accent-text underline underline-offset-4'
+            >
+              {t('Privacy Policy')}
+            </a>
+            .
           </span>
         </label>
 
@@ -453,8 +443,7 @@ export function SignUpForm({
           className='bg-primary text-primary-foreground h-11 w-full justify-center rounded-md text-[15px] font-semibold shadow-[var(--mt-edge-accent)] hover:bg-[var(--mt-accent-hover)] active:translate-y-0.5 active:shadow-none'
           disabled={
             isLoading ||
-            (requiresLegalConsent && !agreedToLegal) ||
-            !agreedToUsProcessing ||
+            !agreedToLegal ||
             !turnstileReady
           }
         >
@@ -491,7 +480,7 @@ export function SignUpForm({
                 disabled={
                   isWeChatSubmitting ||
                   !wechatCode.trim() ||
-                  (requiresLegalConsent && !agreedToLegal)
+                  !agreedToLegal
                 }
                 className='gap-2'
               >

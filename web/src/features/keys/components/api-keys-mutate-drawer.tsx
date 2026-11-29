@@ -18,7 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, KeyRound, Settings2, WalletCards } from 'lucide-react'
+import {
+  ChevronDown,
+  Gift,
+  KeyRound,
+  Settings2,
+  WalletCards,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -515,6 +521,33 @@ export function ApiKeysMutateDrawer({
               )}
             </SideDrawerSection>
 
+            {/* meteorite: the free pools a key draws on are part of setting up a key, not an
+                advanced restriction, so they get their own open section (R-027) */}
+            <SideDrawerSection>
+              <SideDrawerSectionHeader
+                title={t('Free tokens')}
+                description={t('This key uses your free tokens first.')}
+                icon={<Gift className='size-4' />}
+                iconTone='warning'
+              />
+              <FormField
+                control={form.control}
+                name='meteorite_pool_order'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Free pools for this key')}</FormLabel>
+                    <FormControl>
+                      <PoolOrderEditor
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </SideDrawerSection>
+
             <SideDrawerSection>
               <SideDrawerSectionHeader
                 title={t('Quota Settings')}
@@ -604,25 +637,6 @@ export function ApiKeysMutateDrawer({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className='flex flex-col gap-4 pt-2'>
-                    <FormField
-                      control={form.control}
-                      name='meteorite_pool_order'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('Free pools for this key')}</FormLabel>
-                          <FormDescription>
-                            {t('This key uses your free tokens first.')}
-                          </FormDescription>
-                          <FormControl>
-                            <PoolOrderEditor
-                              value={field.value}
-                              onChange={field.onChange}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
                     <FormField
                       control={form.control}
                       name='model_limits'

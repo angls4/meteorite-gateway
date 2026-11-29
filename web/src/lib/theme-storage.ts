@@ -55,3 +55,27 @@ export function writeThemePreference(key: string, value: string | null): void {
     // Keep theme controls usable when storage is blocked or full.
   }
 }
+
+// meteorite: D-151. The Night/Day choice is shared with meteorite.run in one cookie, mt_theme ("dark" or
+// "light"; none means follow the system). On meteorite.run hosts it lives on the parent domain so the site
+// and the dashboard read the same value; locally it is host-only, which localhost shares across ports.
+export const SHARED_THEME_COOKIE = 'mt_theme'
+
+function sharedThemeDomain(): string {
+  return window.location.hostname.endsWith('meteorite.run')
+    ? '; domain=meteorite.run'
+    : ''
+}
+
+export function readSharedTheme(): 'dark' | 'light' | null {
+  if (typeof document === 'undefined') return null
+  const match = document.cookie.match(/(?:^|;\s*)mt_theme=(dark|light)(?:;|$)/)
+  return match ? (match[1] as 'dark' | 'light') : null
+}
+
+export function writeSharedTheme(value: 'dark' | 'light' | null): void {
+  if (typeof document === 'undefined') return
+  const secure = window.location.protocol === 'https:' ? '; secure' : ''
+  const life = value === null ? 'max-age=0' : 'max-age=31536000'
+  document.cookie = `${SHARED_THEME_COOKIE}=${value ?? ''}; path=/; ${life}; samesite=lax${sharedThemeDomain()}${secure}`
+}

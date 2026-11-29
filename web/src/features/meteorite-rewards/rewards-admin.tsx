@@ -202,6 +202,93 @@ function TiersEditor(props: { initial: RewardTier[] }) {
   )
 }
 
+// meteorite: D-153. Ending a pool stops it at once and keeps it, with a snapshot of what it gave, for the
+// Rewards page's past pools. It saves on the server, so unsaved edits to other pools are reloaded.
+function useEndPool() {
+  const client = useQueryClient()
+  const { t } = useTranslation()
+  return useMutation({
+    mutationFn: async (id: number) =>
+      requireServerSuccess(
+        (await api.post(`/api/meteorite/pools/${id}/end`)).data
+      ),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['meteorite-reward-options'] })
+      toast.success(t('Pool ended'))
+    },
+    onError: (e: Error) => handleServerError(e, t('Failed to update setting')),
+  })
+}
+
+// datetime-local works in the browser's time zone without seconds; the settings keep Unix seconds.
+function toLocalInput(unix?: number) {
+  if (!unix) return ''
+  const d = new Date(unix * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function fromLocalInput(value: string) {
+  const ms = new Date(value).getTime()
+  return value && Number.isFinite(ms) ? Math.floor(ms / 1000) : undefined
+}
+
+const QUICK_INTERVALS = [1, 7, 30]
+
+// meteorite: R-088. The start, the end and the refill interval of one pool.
+function ScheduleFields(props: {
+  pool: RewardPool
+  onChange: (p: Partial<RewardPool>) => void
+}) {
+  const { t } = useTranslation()
+  const p = props.pool
+  const legacy = p.interval_days === undefined
+  return (
+    <div className='grid gap-2 sm:grid-cols-3'>
+      <label className='space-y-1 text-sm'>
+        <span>{t('Starts')}</span>
+        <Input
+          type='datetime-local'
+          value={toLocalInput(p.started_at)}
+          onChange={(e) => props.onChange({ started_at: fromLocalInput(e.target.value) })}
+        />
+      </label>
+      <label className='space-y-1 text-sm'>
+        <span>{t('Ends (optional)')}</span>
+        <Input
+          type='datetime-local'
+          value={toLocalInput(p.ends_at)}
+          onChange={(e) => props.onChange({ ends_at: fromLocalInput(e.target.value) })}
+        />
+      </label>
+      <div className='space-y-1 text-sm'>
+        <label className='block space-y-1'>
+          <span>{t('Refills every (days, 0 = never)')}</span>
+          <Input
+            inputMode='numeric'
+            value={legacy ? '7' : String(p.interval_days)}
+            onChange={(e) =>
+              props.onChange({ interval_days: Math.min(366, Math.max(0, Math.round(num(e.target.value)))) })
+            }
+          />
+        </label>
+        <div className='flex gap-1'>
+          {QUICK_INTERVALS.map((d) => (
+            <Button key={d} type='button' variant='ghost' size='sm' onClick={() => props.onChange({ interval_days: d })}>
+              {d === 1 ? t('1 day') : t('{{n}} days', { n: d })}
+            </Button>
+          ))}
+        </div>
+        {legacy && (
+          <p className='text-muted-foreground text-xs'>
+            {t('Saved before schedules: refills every Monday at 00:01 UTC until you change the interval.')}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function PoolsEditor(props: {
   initial: RewardPool[]
   tiers: RewardTier[]
@@ -210,6 +297,9 @@ function PoolsEditor(props: {
   const { t } = useTranslation()
   const [pools, setPools] = useState(props.initial)
   const save = useSave()
+  const end = useEndPool()
+  const dateOf = (unix?: number) =>
+    unix ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(unix * 1000) : '–'
   useEffect(() => setPools(props.initial), [props.initial])
   const patch = (i: number, p: Partial<RewardPool>) =>
     setPools(pools.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -217,9 +307,23 @@ function PoolsEditor(props: {
     <section className='space-y-3'>
       <h3 className='font-medium'>{t('Pools')}</h3>
       <p className='text-muted-foreground text-sm'>
-        {t('A pool is a shared weekly amount of tokens for some models and some tiers. It refills on Monday at 00:01 UTC. With no pool, no free tokens are given.')}
+        {t('A pool is a shared amount of tokens for some models and some tiers. It gives tokens from its start until its end and refills to its full size every interval, counted from its start; with an interval of 0 it runs once and its size is the total. Times are in your browser\'s time zone. With no pool, no free tokens are given.')}
       </p>
-      {pools.map((p, i) => (
+      {pools.map((p, i) =>
+        p.ended_at ? (
+          <div key={p.id} className='text-muted-foreground space-y-1 rounded-lg border border-dashed p-3 text-sm'>
+            <p className='text-foreground font-medium'>
+              {p.name} · {t('Ended')}
+            </p>
+            <p>
+              {dateOf(p.started_at)} – {dateOf(p.ended_at)} ·{' '}
+              {t('{{tokens}} tokens given to {{users}} users', {
+                tokens: (p.given_tokens ?? 0).toLocaleString(),
+                users: (p.given_users ?? 0).toLocaleString(),
+              })}
+            </p>
+          </div>
+        ) : (
         <div key={p.id} className='space-y-2 rounded-lg border p-3'>
           <div className='grid gap-2 sm:grid-cols-3'>
             <label className='space-y-1 text-sm'>
@@ -282,15 +386,35 @@ function PoolsEditor(props: {
               </label>
             ))}
           </fieldset>
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => setPools(pools.filter((_, j) => j !== i))}
-          >
-            {t('Remove pool')}
-          </Button>
+          <ScheduleFields pool={p} onChange={(x) => patch(i, x)} />
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled={end.isPending || !props.initial.some((x) => x.id === p.id)}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    t('End {{name}}? It stops giving tokens now and moves to past pools. Unsaved changes to other pools are reloaded.', { name: p.name })
+                  )
+                ) {
+                  end.mutate(p.id)
+                }
+              }}
+            >
+              {t('End pool')}
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => setPools(pools.filter((_, j) => j !== i))}
+            >
+              {t('Remove pool')}
+            </Button>
+          </div>
         </div>
-      ))}
+        )
+      )}
       <div className='flex gap-2'>
         <Button
           variant='outline'
@@ -304,6 +428,8 @@ function PoolsEditor(props: {
                 size_tokens: 100_000_000,
                 models: [],
                 tier_ids: props.tiers.map((x) => x.id),
+                started_at: Math.floor(Date.now() / 1000),
+                interval_days: 7,
               },
             ])
           }
@@ -315,6 +441,10 @@ function PoolsEditor(props: {
           onClick={() => {
             if (pools.some((p) => p.size_tokens <= 0)) {
               toast.error(t('A pool needs a size above zero'))
+              return
+            }
+            if (pools.some((p) => !p.ended_at && p.ends_at && p.started_at && p.ends_at <= p.started_at)) {
+              toast.error(t('A pool must end after it starts'))
               return
             }
             save.mutate({ key: 'MeteoriteRewardPools', value: JSON.stringify(pools) })

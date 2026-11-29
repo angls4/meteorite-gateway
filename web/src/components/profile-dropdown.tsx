@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
-import { User, Wallet, LogOut, Settings, ShieldCheck } from 'lucide-react'
+import {
+  User,
+  Wallet,
+  LogOut,
+  Settings,
+  ShieldCheck,
+  Code,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -35,6 +42,7 @@ import useDialogState from '@/hooks/use-dialog'
 import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
 import { useUserDisplay } from '@/hooks/use-user-display'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
+import { meteoriteSourceUrl } from '@/lib/meteorite-site'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -47,8 +55,8 @@ export function ProfileDropdown() {
   const user = useAuthStore((state) => state.auth.user)
   const { displayName, roleLabel } = useUserDisplay(user)
   const isSuperAdmin = user?.role === ROLE.SUPER_ADMIN
-  // meteorite: users see only their name, email and Sign out; Settings and Top-up are in the top nav,
-  // and the role and group are never shown to them (D-048)
+  // meteorite: users see their name, email, Settings and Sign out; Top-up is in the top nav, and the
+  // role and group are never shown to them (D-048). Settings lives here, not in the nav (R-048)
   const isAdmin = (user?.role ?? 0) >= ROLE.ADMIN
   const isWalletVisible = useIsSidebarModuleVisible('/wallet')
   const isSecurityVisible = useIsSidebarModuleVisible('/security')
@@ -114,6 +122,13 @@ export function ProfileDropdown() {
 
           <DropdownMenuSeparator />
 
+          {!isAdmin && (
+            <DropdownMenuItem onClick={() => navigate({ to: '/profile' })}>
+              <Settings className='size-4' />
+              {t('Settings')}
+            </DropdownMenuItem>
+          )}
+
           {isAdmin && (
             <>
               <DropdownMenuItem onClick={() => navigate({ to: '/profile' })}>
@@ -152,6 +167,20 @@ export function ProfileDropdown() {
           )}
 
           <DropdownMenuSeparator />
+
+          {/* meteorite: AGPL section 13 asks that users can reach the source of this running copy */}
+          <DropdownMenuItem
+            render={
+              <a
+                href={meteoriteSourceUrl()}
+                target='_blank'
+                rel='noopener noreferrer'
+              />
+            }
+          >
+            <Code className='size-4' />
+            {t('Source code (AGPL)')}
+          </DropdownMenuItem>
 
           <DropdownMenuItem variant='destructive' onClick={() => setOpen(true)}>
             <LogOut className='size-4' />

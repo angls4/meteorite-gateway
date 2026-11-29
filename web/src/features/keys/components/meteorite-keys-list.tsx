@@ -62,9 +62,10 @@ export function MeteoriteKeysList() {
 
   const date = (unix: number) =>
     unix > 0
-      ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-          unix * 1000
-        )
+      ? new Intl.DateTimeFormat(locale, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(unix * 1000)
       : '–'
 
   const copy = async (row: ApiKey) => {

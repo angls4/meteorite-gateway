@@ -20,7 +20,6 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { AuthLayout } from '../auth-layout'
-import { TermsFooter } from '../components/terms-footer'
 import { SignUpForm } from './components/sign-up-form'
 
 export function SignUp() {
@@ -52,7 +51,6 @@ export function SignUp() {
           </Link>
         </p>
 
-        <TermsFooter />
       </div>
     </AuthLayout>
   )

@@ -90,13 +90,19 @@ function FilterChip(props: {
   onClick: () => void
 }) {
   return (
+    // meteorite: the chosen chip is filled with ink, as the Observatory segmented control is. The
+    // secondary variant read darker than the unchosen outline chips on the night theme.
     <Button
       type='button'
-      variant={props.active ? 'secondary' : 'outline'}
+      variant='outline'
       size='sm'
       onClick={props.onClick}
       aria-pressed={props.active}
-      className='h-auto max-w-full gap-1.5 px-2 py-1 text-xs'
+      className={cn(
+        'h-auto max-w-full gap-1.5 px-2 py-1 text-xs',
+        props.active &&
+          'border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background dark:border-foreground dark:bg-foreground dark:hover:bg-foreground/90'
+      )}
       title={props.option.label}
     >
       {props.option.icon && (
@@ -108,7 +114,7 @@ function FilterChip(props: {
           className={cn(
             'rounded-md px-1.5 py-0.5 text-[12px]',
             props.active
-              ? 'bg-background text-foreground'
+              ? 'bg-background/20 text-background'
               : 'bg-muted text-muted-foreground'
           )}
         >

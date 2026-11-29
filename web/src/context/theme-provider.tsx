@@ -26,8 +26,10 @@ import {
 } from 'react'
 
 import {
+  readSharedTheme,
   readThemePreference,
   THEME_STORAGE_KEYS,
+  writeSharedTheme,
   writeThemePreference,
 } from '@/lib/theme-storage'
 
@@ -79,8 +81,10 @@ export function ThemeProvider({
   storageKey = THEME_STORAGE_KEYS.mode,
   ...props
 }: ThemeProviderProps) {
-  const [theme, _setTheme] = useState<Theme>(() =>
-    readThemePreference(storageKey, THEMES, defaultTheme)
+  // meteorite: the choice shared with meteorite.run wins over this browser's own (D-151)
+  const [theme, _setTheme] = useState<Theme>(
+    () =>
+      readSharedTheme() ?? readThemePreference(storageKey, THEMES, defaultTheme)
   )
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
     resolveTheme(theme)
@@ -107,6 +111,7 @@ export function ThemeProvider({
   const setTheme = useCallback(
     (theme: Theme) => {
       writeThemePreference(storageKey, theme)
+      writeSharedTheme(theme === 'system' ? null : theme)
       _setTheme(theme)
     },
     [storageKey]
@@ -114,6 +119,7 @@ export function ThemeProvider({
 
   const resetTheme = useCallback(() => {
     writeThemePreference(storageKey, null)
+    writeSharedTheme(null)
     _setTheme(defaultTheme)
   }, [defaultTheme, storageKey])
 

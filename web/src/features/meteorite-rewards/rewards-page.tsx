@@ -290,6 +290,18 @@ function FreeKeyCard(props: { me: MyRewards }) {
   )
 }
 
+// meteorite: R-089, a pool's refill or end in the reader's zone
+function poolTime(iso: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(Date.parse(iso))
+}
+
 function PoolsCard(props: { me: MyRewards }) {
   const { t } = useTranslation()
   const pools = props.me.pools
@@ -298,7 +310,7 @@ function PoolsCard(props: { me: MyRewards }) {
       <CardHeader>
         <CardTitle>{t('Pools for your tier')}</CardTitle>
         <CardDescription>
-          {t('Shared tokens that refill every Monday at 00:01 UTC.')}
+          {t('Shared tokens. Each pool has its own schedule, shown on its card.')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -328,6 +340,16 @@ function PoolsCard(props: { me: MyRewards }) {
                       ? t('Used up. Paused until the refill.')
                       : t('{{share}}% left', { share: share.toFixed(1) })}
                   </div>
+                  {(p.next_refill_at || p.ends_at) && (
+                    <div className='text-muted-foreground text-sm'>
+                      {[
+                        p.next_refill_at && t('Refills {{when}}.', { when: poolTime(p.next_refill_at) }),
+                        p.ends_at && t('Ends {{when}}.', { when: poolTime(p.ends_at) }),
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </div>
+                  )}
                   <div className='font-mono text-sm'>
                     {t('{{left}} of {{total}} tokens left', {
                       left: tokens(p.size_tokens - p.used_tokens),

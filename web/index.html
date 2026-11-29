@@ -23,6 +23,9 @@
         try {
           theme = localStorage.getItem('newapi:theme:v1:mode') || 'system'
         } catch (e) {}
+        // meteorite: the Night/Day choice shared with meteorite.run wins (D-151, mt_theme)
+        var shared = document.cookie.match(/(?:^|;\s*)mt_theme=(dark|light)(?:;|$)/)
+        if (shared) theme = shared[1]
         if (theme !== 'dark' && theme !== 'light') {
           // meteorite: Night unless the system asks for light
           theme = window.matchMedia('(prefers-color-scheme: light)').matches

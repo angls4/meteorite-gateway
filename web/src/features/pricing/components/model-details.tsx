@@ -57,10 +57,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
@@ -100,7 +98,6 @@ import {
   taskTierConditions,
   pricingDisplayFallbackKey,
 } from '../lib/task-price-display'
-import { MeteoriteModelDetail } from '../meteorite-model-detail'
 import type {
   ModelCapability,
   PriceType,
@@ -1627,7 +1624,6 @@ export function ModelDetailsDrawer(props: ModelDetailsDrawerProps) {
 
 export function ModelDetails() {
   const { t } = useTranslation()
-  const isAdmin = useAuthStore((s) => (s.auth.user?.role ?? 0) >= ROLE.ADMIN)
   const { modelId } = useParams({ from: '/pricing/$modelId/' })
   const search = useSearch({ from: '/pricing/$modelId/' })
   const navigate = useNavigate()
@@ -1655,17 +1651,8 @@ export function ModelDetails() {
     navigate({ to: '/pricing', search })
   }
 
-  // meteorite: everyone but admins gets the Observatory model page; admins keep new-api's
-  if (!isAdmin) {
-    return (
-      <MeteoriteModelDetail
-        modelId={modelId}
-        model={model}
-        isLoading={isLoading}
-      />
-    )
-  }
-
+  // meteorite: only admins reach this page; the route sends everyone else to the model page on
+  // meteorite.run (D-148)
   if (isLoading) {
     return (
       <PublicLayout>
