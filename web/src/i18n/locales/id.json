@@ -2096,18 +2096,18 @@
     "You pay": "Kamu bayar",
     "The rupiah amount shows once the rate is available.": "Nominal rupiah muncul setelah kurs tersedia.",
     "QRIS takes whole dollars.": "QRIS hanya menerima USD bulat.",
-    "You pay the total shown above. The payment page opens in this tab.": "Kamu bayar total di atas. Halaman pembayaran dibuka di tab ini.",
     "Payment is not available right now.": "Pembayaran belum tersedia sekarang.",
     "Crypto payment is not available yet.": "Pembayaran kripto belum tersedia.",
     "crypto": "kripto",
     "Pay {{usd}} with crypto": "Bayar {{usd}} dengan kripto",
-    "The payment page opens in this tab.": "Halaman pembayaran dibuka di tab ini.",
     "Top-up is not available yet.": "Top-up belum tersedia.",
     "Not available yet": "Belum tersedia",
     "Add test balance": "Tambah saldo uji",
     "{{minutes}} min left": "sisa {{minutes}} menit",
     "Cancel this payment": "Batalkan pembayaran ini",
     "Cancelling…": "Membatalkan…",
-    "Could not cancel. Try again in a moment.": "Gagal membatalkan. Coba lagi sebentar lagi."
+    "Could not cancel. Try again in a moment.": "Gagal membatalkan. Coba lagi sebentar lagi.",
+    "The payment page opens in a new tab.": "Halaman pembayaran dibuka di tab baru.",
+    "You pay the total shown above. The payment page opens in a new tab.": "Kamu bayar total di atas. Halaman pembayaran dibuka di tab baru."
   }
 }

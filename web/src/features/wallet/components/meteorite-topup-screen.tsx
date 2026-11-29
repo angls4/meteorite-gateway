@@ -57,6 +57,16 @@ const PRESET_USD = [5, 10, 25, 100]
 const SEVEN_DAYS = 7 * 24 * 60 * 60
 const PENDING_KEY = ['meteorite', 'qris', 'pending']
 
+type PayRequest = { value: number; tab: Window | null }
+
+// An empty tab for the payment page, without a handle back to this page. Null when the browser
+// refuses it; the payment page then opens in this tab instead.
+function openPaymentTab(): Window | null {
+  const tab = window.open('', '_blank')
+  if (tab) tab.opener = null
+  return tab
+}
+
 function usd(value: number): string {
   return Number.isInteger(value) ? `USD ${value}` : `USD ${value.toFixed(2)}`
 }
@@ -73,6 +83,8 @@ function errorText(err: unknown, fallback: string): string {
 export function MeteoriteTopupScreen(props: {
   user: UserWalletData | null
   loading?: boolean
+  // Reads the balance again after a waiting payment leaves the list.
+  onBalanceChange?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -101,26 +113,51 @@ export function MeteoriteTopupScreen(props: {
       maximumFractionDigits: 0,
     }).format(value)
 
-  // Payments still waiting, so the user can continue one after closing the tab.
+  // Payments still waiting, so the user can continue one later. The payment page opens in another
+  // tab and ATLOS does not send the user back, so while one is waiting the list is checked again
+  // every few seconds and when the user returns to this tab.
+  const queryClient = useQueryClient()
   const pending = useQuery({
     queryKey: PENDING_KEY,
     queryFn: getQrisPending,
-    staleTime: 15 * 1000,
+    staleTime: 5 * 1000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.pending.length ? 10 * 1000 : false,
   })
   const pendingList = pending.data?.pending ?? []
+  // A row that leaves the list was paid, cancelled or expired: read the balance again.
+  const pendingCount = pending.data?.pending.length
+  const [lastCount, setLastCount] = useState(pendingCount)
+  const { onBalanceChange } = props
+  useEffect(() => {
+    if (pendingCount === undefined) return
+    if (lastCount !== undefined && pendingCount < lastCount) onBalanceChange?.()
+    if (pendingCount !== lastCount) setLastCount(pendingCount)
+  }, [pendingCount, lastCount, onBalanceChange])
 
-  // The payment page takes over this tab; the user returns to the wallet through the pending list.
-  const start = useMutation({
-    mutationFn: (value: number) => startQris(value),
-    onSuccess: (data) => {
-      window.location.assign(data.payment_url)
+  // The tab is opened on the click itself, so the browser does not block it as a pop-up, and gets
+  // the payment page once the backend returns its address.
+  const paymentOpened = {
+    onSuccess: (data: { payment_url: string }, vars: PayRequest) => {
+      if (vars.tab) {
+        vars.tab.location.href = data.payment_url
+      } else {
+        window.location.assign(data.payment_url)
+      }
+      queryClient.invalidateQueries({ queryKey: PENDING_KEY })
     },
+    onError: (_err: unknown, vars: PayRequest) => {
+      vars.tab?.close()
+    },
+  }
+  const start = useMutation({
+    mutationFn: (vars: PayRequest) => startQris(vars.value),
+    ...paymentOpened,
   })
   const cryptoStart = useMutation({
-    mutationFn: (value: number) => startCrypto(value),
-    onSuccess: (data) => {
-      window.location.assign(data.payment_url)
-    },
+    mutationFn: (vars: PayRequest) => startCrypto(vars.value),
+    ...paymentOpened,
   })
   const failedMessage = t('Could not start the payment. Try again in a moment.')
   let startError = ''
@@ -203,13 +240,13 @@ export function MeteoriteTopupScreen(props: {
     payLabel = t('Pay {{usd}} with crypto', { usd: usd(chosen) })
   }
 
-  let payNote = t('The payment page opens in this tab.')
+  let payNote = t('The payment page opens in a new tab.')
   if (!methodReady) {
     payNote = t('Top-up is not available yet.')
   } else if (method === 'qris' && qrisRate <= 0) {
     payNote = t('Payment is not available right now.')
   } else if (method === 'qris') {
-    payNote = t('You pay the total shown above. The payment page opens in this tab.')
+    payNote = t('You pay the total shown above. The payment page opens in a new tab.')
   }
 
   return (
@@ -397,7 +434,7 @@ export function MeteoriteTopupScreen(props: {
               disabled={!canPayQris}
               aria-busy={start.isPending}
               aria-describedby='topup-pay-note'
-              onClick={() => start.mutate(chosen)}
+              onClick={() => start.mutate({ value: chosen, tab: openPaymentTab() })}
               className='h-10 w-full justify-center sm:w-auto'
             >
               {payLabel}
@@ -408,7 +445,7 @@ export function MeteoriteTopupScreen(props: {
               disabled={!canPayCrypto}
               aria-busy={cryptoStart.isPending}
               aria-describedby='topup-pay-note'
-              onClick={() => cryptoStart.mutate(chosen)}
+              onClick={() => cryptoStart.mutate({ value: chosen, tab: openPaymentTab() })}
               className='h-10 w-full justify-center sm:w-auto'
             >
               {payLabel}
@@ -483,6 +520,8 @@ function PendingTopup(props: { item: QrisPending; label: string }) {
       )}
       <a
         href={item.payment_url}
+        target='_blank'
+        rel='noopener noreferrer'
         className='text-foreground font-medium underline underline-offset-4'
       >
         {t('Continue to payment')}
