@@ -235,6 +235,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/meteorite/me/crypto/:id/cancel": accessTokenSessionRule,
 	"GET /api/meteorite/me/qris/rate":          accessTokenSessionRule,
 	"GET /api/meteorite/me/qris/pending":       accessTokenSessionRule,
+	"GET /api/meteorite/me/topups":             accessTokenSessionRule,
 	"POST /api/meteorite/me/qris":              accessTokenSessionRule,
 	"GET /api/meteorite/me/qris/:id":           accessTokenSessionRule,
 	"GET /api/meteorite/rewards":               accessTokenSessionRule,

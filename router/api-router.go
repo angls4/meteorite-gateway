@@ -239,6 +239,7 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteMe.GET("/export", middleware.CriticalRateLimit(), controller.MeteoriteMeExport)
 			meteoriteMe.GET("/qris/rate", controller.MeteoriteQrisRate)
 			meteoriteMe.GET("/qris/pending", controller.MeteoriteQrisPending)
+			meteoriteMe.GET("/topups", controller.MeteoriteTopupHistory)
 			meteoriteMe.POST("/qris", middleware.CriticalRateLimit(), controller.MeteoriteQrisStart)
 			meteoriteMe.POST("/crypto", middleware.CriticalRateLimit(), controller.MeteoriteCryptoStart)
 			meteoriteMe.POST("/crypto/:id/cancel", middleware.CriticalRateLimit(), controller.MeteoriteCryptoCancel)

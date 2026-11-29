@@ -61,6 +61,29 @@ export async function cancelCrypto(id: string): Promise<void> {
   await api.post(`/api/meteorite/me/crypto/${encodeURIComponent(id)}/cancel`)
 }
 
+// meteorite: D-160, the wallet's top-up history
+export const HISTORY_KEY = ['meteorite', 'topup', 'history']
+
+export type TopupHistoryItem = {
+  id: string
+  created_at: string
+  amount_usd: number
+  total_idr: number | null
+  method: 'qris' | 'crypto' | 'test' | 'other'
+  outcome: 'waiting' | 'processing' | 'success' | 'cancelled' | 'expired' | 'failed'
+  asset: string | null
+  network: string | null
+  payment_url: string | null
+}
+
+export async function getTopupHistory(
+  offset: number,
+  limit: number
+): Promise<{ items: TopupHistoryItem[]; has_more: boolean }> {
+  const res = await api.get('/api/meteorite/me/topups', { params: { offset, limit } })
+  return res.data
+}
+
 export async function getQrisPending(): Promise<{ pending: QrisPending[] }> {
   const res = await api.get('/api/meteorite/me/qris/pending')
   return res.data
