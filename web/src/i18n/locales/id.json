@@ -2104,6 +2104,10 @@
     "The payment page opens in this tab.": "Halaman pembayaran dibuka di tab ini.",
     "Top-up is not available yet.": "Top-up belum tersedia.",
     "Not available yet": "Belum tersedia",
-    "Add test balance": "Tambah saldo uji"
+    "Add test balance": "Tambah saldo uji",
+    "{{minutes}} min left": "sisa {{minutes}} menit",
+    "Cancel this payment": "Batalkan pembayaran ini",
+    "Cancelling…": "Membatalkan…",
+    "Could not cancel. Try again in a moment.": "Gagal membatalkan. Coba lagi sebentar lagi."
   }
 }

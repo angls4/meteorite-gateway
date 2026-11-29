@@ -2,9 +2,9 @@
 // chips with the tier each one unlocks, the payment method, the charge in words, the notice that
 // balance is not refundable, and the balance beside the form. QRIS (D-156) and crypto through ATLOS
 // (D-106) start a payment through the verification backend. Admins keep the stock wallet.
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -20,7 +20,9 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import {
+  cancelCrypto,
   getQrisPending,
+  type QrisPending,
   startCrypto,
   startQris,
 } from '../meteorite-qris-api'
@@ -53,6 +55,7 @@ const METHOD_MIN_USD: Record<Method, number> = { qris: 2, crypto: 1 }
 const QRIS_FEE_PERCENT = 5
 const PRESET_USD = [5, 10, 25, 100]
 const SEVEN_DAYS = 7 * 24 * 60 * 60
+const PENDING_KEY = ['meteorite', 'qris', 'pending']
 
 function usd(value: number): string {
   return Number.isInteger(value) ? `USD ${value}` : `USD ${value.toFixed(2)}`
@@ -100,7 +103,7 @@ export function MeteoriteTopupScreen(props: {
 
   // Payments still waiting, so the user can continue one after closing the tab.
   const pending = useQuery({
-    queryKey: ['meteorite', 'qris', 'pending'],
+    queryKey: PENDING_KEY,
     queryFn: getQrisPending,
     staleTime: 15 * 1000,
   })
@@ -234,19 +237,15 @@ export function MeteoriteTopupScreen(props: {
           >
             <p className='m-0 font-semibold'>{t('Waiting for payment')}</p>
             {pendingList.map((item) => (
-              <p key={item.id} className='m-0 flex flex-wrap items-center gap-x-3 gap-y-1'>
-                <span className='font-mono tabular-nums'>
-                  {item.total_idr
+              <PendingTopup
+                key={item.id}
+                item={item}
+                label={
+                  item.total_idr
                     ? `${usd(item.amount_usd)} · ${formatIdr(item.total_idr)}`
-                    : `${usd(item.amount_usd)} · ${t('crypto')}`}
-                </span>
-                <a
-                  href={item.payment_url}
-                  className='text-foreground font-medium underline underline-offset-4'
-                >
-                  {t('Continue to payment')}
-                </a>
-              </p>
+                    : `${usd(item.amount_usd)} · ${t('crypto')}`
+                }
+              />
             ))}
           </div>
         )}
@@ -448,6 +447,62 @@ export function MeteoriteTopupScreen(props: {
             : t('No use in the last 7 days yet.')}
         </p>
       </aside>
+    </div>
+  )
+}
+
+// One payment still waiting. A crypto invoice shows the minutes it has left and can be cancelled;
+// Tako gives no expiry and no cancel for QRIS, so a QRIS row has neither.
+function PendingTopup(props: { item: QrisPending; label: string }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const { item } = props
+  const expiresAt = item.expires_at ? Date.parse(item.expires_at) : null
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (expiresAt === null) return
+    const timer = window.setInterval(() => setNow(Date.now()), 15 * 1000)
+    return () => window.clearInterval(timer)
+  }, [expiresAt])
+  const cancel = useMutation({
+    mutationFn: () => cancelCrypto(item.id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PENDING_KEY }),
+  })
+  const minutesLeft =
+    expiresAt === null ? null : Math.ceil((expiresAt - now) / (60 * 1000))
+  if (minutesLeft !== null && minutesLeft <= 0) {
+    return null
+  }
+  return (
+    <div className='m-0 flex flex-wrap items-center gap-x-3 gap-y-1'>
+      <span className='font-mono tabular-nums'>{props.label}</span>
+      {minutesLeft !== null && (
+        <span className='text-muted-foreground text-[13px] tabular-nums'>
+          {t('{{minutes}} min left', { minutes: minutesLeft })}
+        </span>
+      )}
+      <a
+        href={item.payment_url}
+        className='text-foreground font-medium underline underline-offset-4'
+      >
+        {t('Continue to payment')}
+      </a>
+      {item.provider === 'atlos' && (
+        <button
+          type='button'
+          disabled={cancel.isPending}
+          onClick={() => cancel.mutate()}
+          aria-label={t('Cancel this payment')}
+          className='text-muted-foreground hover:text-foreground font-medium underline underline-offset-4 disabled:opacity-60'
+        >
+          {cancel.isPending ? t('Cancelling…') : t('Cancel')}
+        </button>
+      )}
+      {cancel.isError && (
+        <span role='alert' className='text-fail-text basis-full text-[13px]'>
+          {errorText(cancel.error, t('Could not cancel. Try again in a moment.'))}
+        </span>
+      )}
     </div>
   )
 }

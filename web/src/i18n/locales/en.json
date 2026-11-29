@@ -8059,7 +8059,11 @@
     "The payment page opens in this tab.": "The payment page opens in this tab.",
     "Top-up is not available yet.": "Top-up is not available yet.",
     "Not available yet": "Not available yet",
-    "Add test balance": "Add test balance"
+    "Add test balance": "Add test balance",
+    "{{minutes}} min left": "{{minutes}} min left",
+    "Cancel this payment": "Cancel this payment",
+    "Cancelling…": "Cancelling…",
+    "Could not cancel. Try again in a moment.": "Could not cancel. Try again in a moment."
   },
   "Test top-up adds balance without a payment. It is for development only.": "Test top-up adds balance without a payment. It is for development only.",
   "Add test balance": "Add test balance",

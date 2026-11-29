@@ -170,3 +170,9 @@ func MeteoriteCryptoStart(c *gin.Context) {
 	}
 	meteoriteQrisRelay(c, http.MethodPost, "/topup/api/crypto", body)
 }
+
+// MeteoriteCryptoCancel cancels the signed-in user's pending crypto top-up: the backend cancels the
+// ATLOS invoice, so its payment link takes no more payments.
+func MeteoriteCryptoCancel(c *gin.Context) {
+	meteoriteQrisRelay(c, http.MethodPost, "/topup/api/crypto/"+url.PathEscape(c.Param("id"))+"/cancel", nil)
+}
