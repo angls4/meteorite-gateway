@@ -95,6 +95,7 @@ func GetStatus(c *gin.Context) {
 		"password_login_encryption_enabled": common.PasswordLoginEncryptionEnabled,
 
 		"usd_exchange_rate": operation_setting.USDExchangeRate,
+		"qris_idr_per_usd":  MeteoriteQrisRateValue(), // meteorite: the backend's rate (D-156)
 		"price":             operation_setting.Price,
 		"stripe_unit_price": setting.StripeUnitPrice,
 

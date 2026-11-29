@@ -218,6 +218,7 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteRoute.GET("/user_data", controller.MeteoriteUserData)
 			meteoriteRoute.GET("/key_limits", controller.MeteoriteKeyLimits)
 			meteoriteRoute.PUT("/key_limits", controller.MeteoriteSetKeyLimits)
+			meteoriteRoute.POST("/pools/:id/end", controller.MeteoriteEndPool) // meteorite: D-153
 		}
 		// meteorite: rewards of the signed-in user, on the gateway session (STAGE2-19, D-088)
 		meteoriteMe := apiRouter.Group("/meteorite/me")
@@ -230,10 +231,17 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteMe.POST("/free_key/switch", controller.MeteoriteMeSwitch)
 			meteoriteMe.POST("/free_key/ack", controller.MeteoriteMeAck)
 			meteoriteMe.GET("/usage", controller.MeteoriteMeUsage)
+			meteoriteMe.GET("/usage_summary", controller.MeteoriteMeUsageSummary) // meteorite: R-077 v2, D-157
+			meteoriteMe.GET("/requests", controller.MeteoriteMeRequests)
 			meteoriteMe.GET("/data", controller.MeteoriteMeData)
 			meteoriteMe.GET("/preferences", controller.MeteoriteMePrefs) // meteorite: SettingsScreen
 			meteoriteMe.PUT("/preferences", controller.MeteoriteMeSetPrefs)
 			meteoriteMe.GET("/export", middleware.CriticalRateLimit(), controller.MeteoriteMeExport)
+			meteoriteMe.GET("/qris/rate", controller.MeteoriteQrisRate)
+			meteoriteMe.GET("/qris/pending", controller.MeteoriteQrisPending)
+			meteoriteMe.POST("/qris", middleware.CriticalRateLimit(), controller.MeteoriteQrisStart)
+			meteoriteMe.POST("/crypto", middleware.CriticalRateLimit(), controller.MeteoriteCryptoStart)
+			meteoriteMe.GET("/qris/:id", controller.MeteoriteQrisStatus)
 		}
 		// meteorite: public pool levels with no personal data (STAGE2-20)
 		apiRouter.GET("/meteorite/public/pools", controller.MeteoritePublicPools)

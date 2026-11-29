@@ -2,6 +2,7 @@ package controller
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -43,12 +44,15 @@ func MeteoriteRecordTopup(c *gin.Context) {
 }
 
 type meteoritePoolView struct {
-	Id         int      `json:"id"`
-	Name       string   `json:"name"`
-	Shape      string   `json:"shape"`
-	SizeTokens int64    `json:"size_tokens"`
-	UsedTokens int64    `json:"used_tokens"`
-	Models     []string `json:"models"`
+	Id           int      `json:"id"`
+	Name         string   `json:"name"`
+	Shape        string   `json:"shape"`
+	SizeTokens   int64    `json:"size_tokens"`
+	UsedTokens   int64    `json:"used_tokens"`
+	Models       []string `json:"models"`
+	IntervalDays int      `json:"interval_days"`
+	NextRefillAt any      `json:"next_refill_at"`
+	EndsAt       any      `json:"ends_at"`
 }
 
 // MeteoriteUserRewards is the tier, the allowance used today and the pools one user may use,
@@ -87,7 +91,8 @@ func meteoriteRewardsOf(userId int) (gin.H, error) {
 			for _, id := range p.TierIDs {
 				if id == tier.ID {
 					usedPool, _ := model.MeteoritePoolUsed(p.ID, now)
-					pools = append(pools, meteoritePoolView{p.ID, p.Name, p.Shape, p.SizeTokens, usedPool, p.Models})
+					pools = append(pools, meteoritePoolView{p.ID, p.Name, p.Shape, p.SizeTokens, usedPool, p.Models,
+						p.IntervalDaysOrDefault(), meteoriteTimeOrNil(p.NextRefill(now)), meteoriteTimeOrNil(p.EndsAt)})
 					break
 				}
 			}
@@ -113,12 +118,21 @@ func meteoriteRewardsOf(userId int) (gin.H, error) {
 		for _, t := range tiers {
 			if slices.Contains(p.TierIDs, t.ID) && (!ok || t.MinTopupUSD > tier.MinTopupUSD) {
 				locked = append(locked, gin.H{"id": p.ID, "name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens,
-					"models": p.Models, "opens_at_tier": t.Name})
+					"models": p.Models, "opens_at_tier": t.Name, "interval_days": p.IntervalDaysOrDefault(),
+					"next_refill_at": meteoriteTimeOrNil(p.NextRefill(now)), "ends_at": meteoriteTimeOrNil(p.EndsAt)})
 				break
 			}
 		}
 	}
 	out["locked_pools"] = locked
+	// meteorite: R-089, pools scheduled to start later, with the tiers that will open them
+	upcoming := []gin.H{}
+	for _, p := range setting.MeteoriteUpcomingRewardPools() {
+		upcoming = append(upcoming, gin.H{"id": p.ID, "name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens,
+			"models": p.Models, "tiers": meteoriteTierNames(p.TierIDs), "starts_at": meteoriteTimeOrNil(p.StartedAt),
+			"ends_at": meteoriteTimeOrNil(p.EndsAt), "interval_days": p.IntervalDaysOrDefault()})
+	}
+	out["upcoming_pools"] = upcoming
 	return out, nil
 }
 
@@ -164,4 +178,23 @@ func MeteoriteUserData(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"free_token_usage": usage, "topups": topups})
+}
+
+// MeteoriteEndPool ends a pool now (D-153). Root only.
+func MeteoriteEndPool(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiErrorMsg(c, "invalid pool id")
+		return
+	}
+	pool, err := model.MeteoriteEndPool(id, time.Now().Unix())
+	if errors.Is(err, model.ErrMeteoritePoolNotFound) || errors.Is(err, model.ErrMeteoritePoolEnded) {
+		common.ApiErrorMsg(c, err.Error())
+		return
+	}
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, pool)
 }

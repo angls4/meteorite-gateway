@@ -46,28 +46,40 @@ func meteoriteTopupURL() string {
 var meteoriteWIB = time.FixedZone("WIB", 7*3600)
 
 // meteoriteOutOfFreeMessage is the text of the 402 for a key with continue off (R-004, R-003):
-// what ran out, the local reset time, and the two ways to keep going with the dashboard link.
-func meteoriteOutOfFreeMessage(acceptLanguage, modelName, exhausted string, now int64) string {
+// what ran out, when it comes back in WIB, and the two ways to keep going with the dashboard link.
+// poolRefill is the soonest refill of the pools tried (R-088), 0 when none of them refills again.
+func meteoriteOutOfFreeMessage(acceptLanguage, modelName, exhausted string, now, poolRefill int64) string {
 	indonesian := strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "id")
-	var reset time.Time
-	if exhausted == model.MeteoriteExhaustedPool {
-		reset = time.Unix(model.MeteoriteNextWeekStart(now), 0).In(meteoriteWIB)
-	} else {
-		reset = time.Unix(model.MeteoriteNextDayStart(now), 0).In(meteoriteWIB)
-	}
 	url := strings.TrimRight(system_setting.ServerAddress, "/") + "/keys"
-	if indonesian {
-		if exhausted == model.MeteoriteExhaustedPool {
-			when := reset.Format("Senin 15:04") + " (WIB)"
-			return fmt.Sprintf("Pool gratis untuk %s habis sampai %s. Supaya bisa lanjut, top-up mulai USD 2 lewat QRIS atau USD 1 lewat kripto, atau nyalakan \"lanjut pakai saldo\" untuk kunci ini: %s", modelName, when, url)
+	if exhausted == model.MeteoriteExhaustedPool {
+		if indonesian {
+			until := "sudah habis"
+			if poolRefill > 0 {
+				until = "habis sampai " + meteoriteDateID(time.Unix(poolRefill, 0).In(meteoriteWIB)) + " (WIB)"
+			}
+			return fmt.Sprintf("Pool gratis untuk %s %s. Supaya bisa lanjut, top-up mulai USD 2 lewat QRIS atau USD 1 lewat kripto, atau nyalakan \"lanjut pakai saldo\" untuk kunci ini: %s", modelName, until, url)
 		}
+		until := "is used up"
+		if poolRefill > 0 {
+			until = "is used up until " + time.Unix(poolRefill, 0).In(meteoriteWIB).Format("Mon 2 Jan 15:04") + " (WIB)"
+		}
+		return fmt.Sprintf("The free pool for %s %s. To keep going, top up from USD 2 by QRIS or USD 1 by crypto, or turn on \"continue from balance\" for this key: %s", modelName, until, url)
+	}
+	reset := time.Unix(model.MeteoriteNextDayStart(now), 0).In(meteoriteWIB)
+	if indonesian {
 		return fmt.Sprintf("Token gratis hari ini sudah habis. Reset pukul %s (WIB). Supaya bisa lanjut, top-up mulai USD 2 lewat QRIS atau USD 1 lewat kripto, atau nyalakan \"lanjut pakai saldo\" untuk kunci ini: %s", reset.Format("15:04"), url)
 	}
-	if exhausted == model.MeteoriteExhaustedPool {
-		when := reset.Format("Monday 15:04") + " (WIB)"
-		return fmt.Sprintf("The free pool for %s is used up until %s. To keep going, top up from USD 2 by QRIS or USD 1 by crypto, or turn on \"continue from balance\" for this key: %s", modelName, when, url)
-	}
 	return fmt.Sprintf("Free tokens for today are used up. They reset at %s (WIB). To keep going, top up from USD 2 by QRIS or USD 1 by crypto, or turn on \"continue from balance\" for this key: %s", reset.Format("15:04"), url)
+}
+
+var (
+	meteoriteDaysID   = [...]string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
+	meteoriteMonthsID = [...]string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+)
+
+// meteoriteDateID writes a time as "Senin 1 Des 07:01", since Go formats names only in English.
+func meteoriteDateID(t time.Time) string {
+	return fmt.Sprintf("%s %d %s %s", meteoriteDaysID[t.Weekday()], t.Day(), meteoriteMonthsID[t.Month()-1], t.Format("15:04"))
 }
 
 // meteoriteNotCoveredMessage is the 402 for a model that no pool of a continue-off key covers (R-046).
@@ -118,7 +130,8 @@ func newMeteoriteFreeBillingSession(c *gin.Context, relayInfo *relaycommon.Relay
 			return NewBillingSession(c, relayInfo, preConsumedQuota)
 		}
 		return nil, meteoriteFreeRefusal(http.StatusPaymentRequired,
-			meteoriteOutOfFreeMessage(c.GetHeader("Accept-Language"), relayInfo.GetBillingModelName(), exhausted, now))
+			meteoriteOutOfFreeMessage(c.GetHeader("Accept-Language"), relayInfo.GetBillingModelName(), exhausted, now,
+				setting.EarliestRefill(pools, now)))
 	}
 	session := &BillingSession{
 		relayInfo: relayInfo,

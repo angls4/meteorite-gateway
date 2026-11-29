@@ -220,6 +220,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/meteorite/me":                  accessTokenSessionRule,
 	"GET /api/meteorite/me/data":             accessTokenSessionRule,
 	"GET /api/meteorite/me/usage":            accessTokenSessionRule,
+	"GET /api/meteorite/me/usage_summary":    accessTokenSessionRule,
+	"GET /api/meteorite/me/requests":         accessTokenSessionRule,
 	"POST /api/meteorite/me/free_key":        accessTokenSessionRule,
 	"POST /api/meteorite/me/free_key/revoke": accessTokenSessionRule,
 	"POST /api/meteorite/me/free_key/rotate": accessTokenSessionRule,
@@ -228,6 +230,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/meteorite/user_data":           accessTokenSessionRule,
 	"GET /api/meteorite/key_limits":          accessTokenSessionRule,
 	"PUT /api/meteorite/key_limits":          accessTokenSessionRule,
+	"POST /api/meteorite/pools/:id/end":      accessTokenSessionRule, // meteorite: D-153
 	"POST /api/meteorite/topup":              accessTokenSessionRule,
 	"GET /api/option/meteorite_prices":       accessTokenSessionRule,
 

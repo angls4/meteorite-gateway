@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 )
@@ -31,7 +32,89 @@ type RewardPool struct {
 	SizeTokens int64    `json:"size_tokens"`
 	Models     []string `json:"models"`
 	TierIDs    []int    `json:"tier_ids"`
+	// meteorite: R-088, D-155. The schedule: the pool gives tokens from StartedAt (at once when 0) until
+	// EndsAt (never when 0), and refills every IntervalDays from StartedAt. A nil interval is a pool
+	// saved before schedules existed, which keeps refilling every Monday at 00:01 UTC whatever its
+	// start; 0 never refills.
+	StartedAt    int64 `json:"started_at,omitempty"`
+	EndsAt       int64 `json:"ends_at,omitempty"`
+	IntervalDays *int  `json:"interval_days,omitempty"`
+	// meteorite: D-153. An ended pool gives no more tokens but stays in the list, with the dates it ran
+	// and what it gave, snapshotted when it ended, for the Rewards page's past pools.
+	EndedAt     int64 `json:"ended_at,omitempty"`
+	GivenTokens int64 `json:"given_tokens,omitempty"`
+	GivenUsers  int64 `json:"given_users,omitempty"`
 }
+
+// Ended says the pool was ended and snapshotted (D-153), by the admin or when its end passed.
+func (p RewardPool) Ended() bool { return p.EndedAt > 0 }
+
+// The first Monday after the epoch at 00:01 UTC: 1970-01-05 00:01:00, the anchor of pools saved
+// without a start, so their period numbers are the week numbers their counters were kept under.
+const rewardPoolLegacyAnchor = 4*86400 + 60
+
+func (p RewardPool) interval() int64 {
+	if p.IntervalDays == nil {
+		return 7 * 86400
+	}
+	return int64(max(0, *p.IntervalDays)) * 86400
+}
+
+func (p RewardPool) anchor() int64 {
+	if p.IntervalDays != nil && p.StartedAt > 0 {
+		return p.StartedAt
+	}
+	return rewardPoolLegacyAnchor
+}
+
+// Over says the pool gives no more tokens: it was ended, or its end has passed.
+func (p RewardPool) Over(now int64) bool { return p.Ended() || (p.EndsAt > 0 && now >= p.EndsAt) }
+
+// Upcoming says the pool is scheduled and has not started yet.
+func (p RewardPool) Upcoming(now int64) bool { return !p.Over(now) && p.StartedAt > now }
+
+// Live says the pool gives tokens now.
+func (p RewardPool) Live(now int64) bool { return !p.Over(now) && p.StartedAt <= now }
+
+// PeriodStart is the time the pool's current period began: its start for a pool that never refills.
+func (p RewardPool) PeriodStart(now int64) int64 {
+	a, n := p.anchor(), p.interval()
+	if n == 0 || now < a {
+		return a
+	}
+	return a + (now-a)/n*n
+}
+
+// PeriodKey is the key of the pool's counter for the current period. A scheduled pool with a start
+// uses the period's start time, which stays unique when the admin moves the start or the interval;
+// any other pool uses the period number from the legacy anchor, which for a pool saved before
+// schedules is the week number its counters were kept under (D-155).
+func (p RewardPool) PeriodKey(now int64) int64 {
+	if p.IntervalDays != nil && p.StartedAt > 0 {
+		return p.PeriodStart(now)
+	}
+	n := p.interval()
+	if n == 0 || now < rewardPoolLegacyAnchor {
+		return 0
+	}
+	return (now - rewardPoolLegacyAnchor) / n
+}
+
+// NextRefill is when the pool next refills to its full size, or 0 when it will not refill again.
+func (p RewardPool) NextRefill(now int64) int64 {
+	n := p.interval()
+	if n == 0 || p.Over(now) {
+		return 0
+	}
+	next := p.PeriodStart(now) + n
+	if p.EndsAt > 0 && next >= p.EndsAt {
+		return 0
+	}
+	return next
+}
+
+// IntervalDaysOrDefault is the refill interval in days, 0 for a pool that never refills.
+func (p RewardPool) IntervalDaysOrDefault() int { return int(p.interval() / 86400) }
 
 var (
 	// the four tiers a new gateway starts with (R-034); the admin can change every number
@@ -82,6 +165,12 @@ func UpdateMeteoriteRewardPoolsByJSONString(jsonStr string) error {
 		if p.SizeTokens <= 0 {
 			return fmt.Errorf("pool %q has no size", p.Name)
 		}
+		if p.IntervalDays != nil && (*p.IntervalDays < 0 || *p.IntervalDays > 366) {
+			return fmt.Errorf("pool %q has an interval outside 0 to 366 days", p.Name)
+		}
+		if p.EndsAt > 0 && p.StartedAt > 0 && p.EndsAt <= p.StartedAt {
+			return fmt.Errorf("pool %q ends before it starts", p.Name)
+		}
 	}
 	rewardsMutex.Lock()
 	rewardPools = parsed
@@ -121,13 +210,14 @@ func RewardTierForTopupCents(totalCents int64) (RewardTier, bool) {
 	return best, found
 }
 
-// RewardPoolsFor are the pools that cover a model and may be used by a tier.
+// RewardPoolsFor are the live pools that cover a model and may be used by a tier.
 func RewardPoolsFor(modelName string, tierID int) []RewardPool {
+	now := time.Now().Unix()
 	rewardsMutex.RLock()
 	defer rewardsMutex.RUnlock()
 	var out []RewardPool
 	for _, p := range rewardPools {
-		if containsString(p.Models, modelName) && containsInt(p.TierIDs, tierID) {
+		if p.Live(now) && containsString(p.Models, modelName) && containsInt(p.TierIDs, tierID) {
 			out = append(out, p)
 		}
 	}
@@ -156,18 +246,94 @@ func OrderPools(pools []RewardPool, order string) []RewardPool {
 	return out
 }
 
+// RewardPoolByID finds a pool that is live or upcoming, for a key's own pool list.
 func RewardPoolByID(id int) (RewardPool, bool) {
+	now := time.Now().Unix()
 	rewardsMutex.RLock()
 	defer rewardsMutex.RUnlock()
 	for _, p := range rewardPools {
-		if p.ID == id {
+		if p.ID == id && !p.Over(now) {
 			return p, true
 		}
 	}
 	return RewardPool{}, false
 }
 
+// MeteoriteRewardPools are the pools that give tokens now (R-088).
 func MeteoriteRewardPools() []RewardPool {
+	now := time.Now().Unix()
+	rewardsMutex.RLock()
+	defer rewardsMutex.RUnlock()
+	out := make([]RewardPool, 0, len(rewardPools))
+	for _, p := range rewardPools {
+		if p.Live(now) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// MeteoriteUpcomingRewardPools are the scheduled pools that have not started, soonest first (R-089).
+func MeteoriteUpcomingRewardPools() []RewardPool {
+	now := time.Now().Unix()
+	rewardsMutex.RLock()
+	defer rewardsMutex.RUnlock()
+	var out []RewardPool
+	for _, p := range rewardPools {
+		if p.Upcoming(now) {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt < out[j].StartedAt })
+	return out
+}
+
+// MeteoriteEndedRewardPools are the pools that no longer give tokens, newest end first (D-153). A
+// pool whose end passed but has no snapshot yet is listed with its end as the end.
+func MeteoriteEndedRewardPools() []RewardPool {
+	now := time.Now().Unix()
+	rewardsMutex.RLock()
+	defer rewardsMutex.RUnlock()
+	var out []RewardPool
+	for _, p := range rewardPools {
+		if p.Over(now) {
+			if !p.Ended() {
+				p.EndedAt = p.EndsAt
+			}
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].EndedAt > out[j].EndedAt })
+	return out
+}
+
+// MeteoriteDueRewardPools are the pools whose end passed and that have no snapshot yet.
+func MeteoriteDueRewardPools() []RewardPool {
+	now := time.Now().Unix()
+	rewardsMutex.RLock()
+	defer rewardsMutex.RUnlock()
+	var out []RewardPool
+	for _, p := range rewardPools {
+		if !p.Ended() && p.Over(now) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// EarliestRefill is the soonest next refill among pools, or 0 when none will refill.
+func EarliestRefill(pools []RewardPool, now int64) int64 {
+	var out int64
+	for _, p := range pools {
+		if r := p.NextRefill(now); r > 0 && (out == 0 || r < out) {
+			out = r
+		}
+	}
+	return out
+}
+
+// MeteoriteAllRewardPools is the whole stored list, live and ended, in the admin's order.
+func MeteoriteAllRewardPools() []RewardPool {
 	rewardsMutex.RLock()
 	defer rewardsMutex.RUnlock()
 	return append([]RewardPool(nil), rewardPools...)

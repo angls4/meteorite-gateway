@@ -341,6 +341,7 @@ func WriteRefreshCookie(c *gin.Context, rawToken string) {
 		SameSite: http.SameSiteStrictMode,
 	})
 	writeSessionHintCookie(c, maxAge, expiresAt)
+	writeMeteoriteSiteCookie(c, maxAge, expiresAt) // meteorite: D-149
 }
 
 func ClearRefreshCookie(c *gin.Context) {
@@ -355,6 +356,7 @@ func ClearRefreshCookie(c *gin.Context) {
 		SameSite: http.SameSiteStrictMode,
 	})
 	clearSessionHintCookie(c)
+	clearMeteoriteSiteCookie(c) // meteorite: D-149
 }
 
 // writeSessionHintCookie mirrors the Refresh Cookie's lifetime with a

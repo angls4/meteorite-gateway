@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -212,10 +213,25 @@ func MeteoritePublicPools(c *gin.Context) {
 		if users >= meteoriteMinUsersShown {
 			hour = gin.H{"tokens": tokens, "requests": requests, "users": users}
 		}
+		// meteorite: the names of the tiers that may use the pool, so the Rewards page can say which
+		// pools open at a higher tier (R-087); names only, as in the tier ladder.
+		tierNames := meteoriteTierNames(p.TierIDs)
 		pools = append(pools, gin.H{
 			"name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens,
 			"share_left": roundOneDecimal(left), "used_up": used >= p.SizeTokens, "hour": hour,
-			"tokens_left": max(0, p.SizeTokens-used), "models": p.Models,
+			"tokens_left": max(0, p.SizeTokens-used), "models": p.Models, "tiers": tierNames,
+			// meteorite: R-089, each pool's own schedule
+			"interval_days": p.IntervalDaysOrDefault(), "next_refill_at": meteoriteTimeOrNil(p.NextRefill(now)),
+			"ends_at": meteoriteTimeOrNil(p.EndsAt),
+		})
+	}
+	// meteorite: pools scheduled to start later, soonest first (R-089)
+	upcoming := []gin.H{}
+	for _, p := range setting.MeteoriteUpcomingRewardPools() {
+		upcoming = append(upcoming, gin.H{
+			"name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens, "models": p.Models,
+			"tiers": meteoriteTierNames(p.TierIDs), "starts_at": meteoriteTimeOrNil(p.StartedAt),
+			"ends_at": meteoriteTimeOrNil(p.EndsAt), "interval_days": p.IntervalDaysOrDefault(),
 		})
 	}
 	// meteorite: the tier ladder for Home and Docs (R-060, R-083): names, thresholds, free tokens a
@@ -225,8 +241,41 @@ func MeteoritePublicPools(c *gin.Context) {
 		tiers = append(tiers, gin.H{"name": t.Name, "min_topup_usd": t.MinTopupUSD,
 			"daily_tokens": t.DailyTokens, "rpm_limit": t.RpmLimit})
 	}
+	// meteorite: pools the admin ended, newest first, with the snapshot taken when they ended (D-153);
+	// the user count follows the same privacy guard as the hour figures.
+	ended := []gin.H{}
+	for _, p := range setting.MeteoriteEndedRewardPools() {
+		users := gin.H{"fewer_than": meteoriteMinUsersShown}
+		if p.GivenUsers >= meteoriteMinUsersShown {
+			users = gin.H{"count": p.GivenUsers}
+		}
+		ended = append(ended, gin.H{
+			"name": p.Name, "shape": p.Shape, "size_tokens": p.SizeTokens, "models": p.Models,
+			"started_at":   time.Unix(p.StartedAt, 0).UTC().Format(time.RFC3339),
+			"ended_at":     time.Unix(p.EndedAt, 0).UTC().Format(time.RFC3339),
+			"tokens_given": p.GivenTokens, "users": users,
+		})
+	}
 	c.Header("Cache-Control", "public, max-age=30")
-	c.JSON(http.StatusOK, gin.H{"pools": pools, "tiers": tiers})
+	c.JSON(http.StatusOK, gin.H{"pools": pools, "upcoming": upcoming, "tiers": tiers, "ended": ended})
+}
+
+func meteoriteTierNames(ids []int) []string {
+	names := []string{}
+	for _, t := range meteoriteTiers() {
+		if slices.Contains(ids, t.ID) {
+			names = append(names, t.Name)
+		}
+	}
+	return names
+}
+
+// meteoriteTimeOrNil writes a Unix time as RFC 3339 in UTC, or null when it is 0.
+func meteoriteTimeOrNil(t int64) any {
+	if t <= 0 {
+		return nil
+	}
+	return time.Unix(t, 0).UTC().Format(time.RFC3339)
 }
 
 func roundOneDecimal(v float64) float64 {

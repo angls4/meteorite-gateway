@@ -2,6 +2,9 @@ package model
 
 import (
 	"errors"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
 
 	"github.com/QuantumNous/new-api/setting"
 	"gorm.io/gorm"
@@ -9,8 +12,8 @@ import (
 )
 
 // meteorite: the counters of free tokens (D-081, R-027, R-028, R-035). A user's allowance counter
-// is kept per UTC day and a pool's counter per week that starts on Monday at 00:01 UTC, so the
-// reset needs no job: a new day or week is a new row. Tokens are reserved with a conditional
+// is kept per UTC day and a pool's counter per period of its schedule (R-088, D-155; the column is
+// still named week), so the reset needs no job: a new day or period is a new row. Tokens are reserved with a conditional
 // update ("used is still below the limit"), so a pool or an allowance can be overdrawn by the one
 // request that crosses its end and by no other.
 
@@ -46,6 +49,8 @@ const meteoritePoolWeekOffset = 4*86400 + 60
 
 func MeteoriteDayKey(now int64) int64 { return now / 86400 }
 
+// MeteoriteWeekKey is the week number pool counters were kept under before schedules (R-016); a pool
+// saved without a start still uses it through RewardPool.PeriodKey.
 func MeteoriteWeekKey(now int64) int64 {
 	if now < meteoritePoolWeekOffset {
 		return 0
@@ -55,11 +60,6 @@ func MeteoriteWeekKey(now int64) int64 {
 
 // MeteoriteNextDayStart is the Unix time at which the allowance counter starts over (00:00 UTC).
 func MeteoriteNextDayStart(now int64) int64 { return (MeteoriteDayKey(now) + 1) * 86400 }
-
-// MeteoriteNextWeekStart is the Unix time at which the pool counters start over (Monday 00:01 UTC).
-func MeteoriteNextWeekStart(now int64) int64 {
-	return (MeteoriteWeekKey(now)+1)*7*86400 + meteoritePoolWeekOffset
-}
 
 // Which counter ran out.
 const (
@@ -81,7 +81,7 @@ var errMeteoriteRollback = errors.New("meteorite: nothing reserved")
 // MeteoriteFreeReserve takes est tokens from the user's allowance and from the first pool with
 // room, in one transaction. exhausted is "allowance" or "pool" when nothing could be reserved.
 func MeteoriteFreeReserve(userId int, allowance int64, pools []setting.RewardPool, est int64, now int64) (*MeteoriteFreeReservation, string, error) {
-	day, week := MeteoriteDayKey(now), MeteoriteWeekKey(now)
+	day := MeteoriteDayKey(now)
 	var out *MeteoriteFreeReservation
 	exhausted := ""
 	err := DB.Transaction(func(tx *gorm.DB) error {
@@ -104,6 +104,7 @@ func MeteoriteFreeReserve(userId int, allowance int64, pools []setting.RewardPoo
 			return err
 		}
 		for _, pool := range pools {
+			week := pool.PeriodKey(now)
 			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).
 				Create(&MeteoritePoolCounter{PoolId: pool.ID, Week: week}).Error; err != nil {
 				return err
@@ -183,10 +184,18 @@ func MeteoriteAllowanceUsed(userId int, now int64) (int64, error) {
 	return used, err
 }
 
-// MeteoritePoolUsed is what has been taken from a pool this week.
+// MeteoritePoolUsed is what has been taken from a pool in its current period (R-088). A pool not in
+// the settings is read under the legacy week number.
 func MeteoritePoolUsed(poolId int, now int64) (int64, error) {
+	key := MeteoriteWeekKey(now)
+	for _, p := range setting.MeteoriteAllRewardPools() {
+		if p.ID == poolId {
+			key = p.PeriodKey(now)
+			break
+		}
+	}
 	var used int64
-	err := DB.Model(&MeteoritePoolCounter{}).Where("pool_id = ? AND week = ?", poolId, MeteoriteWeekKey(now)).
+	err := DB.Model(&MeteoritePoolCounter{}).Where("pool_id = ? AND week = ?", poolId, key).
 		Select("COALESCE(SUM(used), 0)").Scan(&used).Error
 	return used, err
 }
@@ -200,6 +209,76 @@ func MeteoriteHourStats(poolId int, now int64, tokens, requests, users *int64) e
 		Where("pool_id = ? AND created_at > ?", poolId, now-3600).Scan(&row).Error
 	*tokens, *requests, *users = row.Tokens, row.Requests, row.Users
 	return err
+}
+
+// MeteoritePoolTotals is what a pool gave over the usage rows still kept (R-025: 90 days): the tokens,
+// the distinct users and the first use, for the snapshot taken when a pool ends (D-153).
+func MeteoritePoolTotals(poolId int) (tokens, users, firstAt int64, err error) {
+	row := struct{ Tokens, Users, FirstAt int64 }{}
+	err = DB.Model(&MeteoriteFreeUsage{}).
+		Select("COALESCE(SUM(tokens), 0) AS tokens, COUNT(DISTINCT user_id) AS users, COALESCE(MIN(created_at), 0) AS first_at").
+		Where("pool_id = ?", poolId).Scan(&row).Error
+	return row.Tokens, row.Users, row.FirstAt, err
+}
+
+// ErrMeteoritePoolNotFound and ErrMeteoritePoolEnded are the refusals of MeteoriteEndPool.
+var (
+	ErrMeteoritePoolNotFound = errors.New("pool not found")
+	ErrMeteoritePoolEnded    = errors.New("pool already ended")
+)
+
+// MeteoriteEndPool ends a pool at a time (D-153, R-088): it stops giving tokens and stays in the list
+// with its dates and a snapshot of the tokens it gave and the distinct users who used it.
+func MeteoriteEndPool(id int, at int64) (setting.RewardPool, error) {
+	pools := setting.MeteoriteAllRewardPools()
+	i := -1
+	for j, p := range pools {
+		if p.ID == id {
+			i = j
+			break
+		}
+	}
+	if i < 0 {
+		return setting.RewardPool{}, ErrMeteoritePoolNotFound
+	}
+	if pools[i].Ended() {
+		return setting.RewardPool{}, ErrMeteoritePoolEnded
+	}
+	tokens, users, firstAt, err := MeteoritePoolTotals(id)
+	if err != nil {
+		return setting.RewardPool{}, err
+	}
+	if pools[i].StartedAt == 0 {
+		pools[i].StartedAt = firstAt
+		if pools[i].StartedAt == 0 {
+			pools[i].StartedAt = at
+		}
+	}
+	pools[i].EndedAt = at
+	pools[i].GivenTokens = tokens
+	pools[i].GivenUsers = users
+	raw, err := common.Marshal(pools)
+	if err != nil {
+		return setting.RewardPool{}, err
+	}
+	if err := UpdateOption("MeteoriteRewardPools", string(raw)); err != nil {
+		return setting.RewardPool{}, err
+	}
+	return pools[i], nil
+}
+
+// MeteoriteEndDuePools runs for the life of the process and, every minute, ends the pools whose end
+// passed, at their end time, so they move to the past pools with their snapshot (R-088). The pools
+// already stop giving tokens at their end without it.
+func MeteoriteEndDuePools() {
+	for {
+		time.Sleep(time.Minute)
+		for _, p := range setting.MeteoriteDueRewardPools() {
+			if _, err := MeteoriteEndPool(p.ID, p.EndsAt); err != nil && !errors.Is(err, ErrMeteoritePoolEnded) {
+				common.SysError("meteorite: ending pool " + p.Name + ": " + err.Error())
+			}
+		}
+	}
 }
 
 // meteoriteDeleteUserData removes what the rewards mechanism holds about a user: top-up records,
