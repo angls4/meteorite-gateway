@@ -572,8 +572,10 @@ function PendingTopup(props: { item: QrisPending; label: string }) {
 
 type TierStep = { id: number; name: string; min_topup_usd: number; daily_tokens: number }
 
-// The tier a custom amount reaches, with the top-ups of the last 30 days counted in: a bar from
-// zero to the next tier's threshold, the part already topped up and the part this amount adds.
+// The tier a custom amount reaches, with the top-ups of the last 30 days counted in. The bar runs
+// from zero to the threshold that matters: the next tier's, or the highest tier's once the sum is
+// past it, so it fills up instead of shrinking as the amount grows. Each tier threshold on the way
+// is marked under the bar.
 function TierProgress(props: {
   total: number
   amount: number
@@ -584,15 +586,20 @@ function TierProgress(props: {
   const { total, amount, locale } = props
   if (amount <= 0 || props.tiers.length === 0) return null
   const ladder = [...props.tiers].sort((a, b) => a.min_topup_usd - b.min_topup_usd)
+  const top = ladder.at(-1) as TierStep
   const after = total + amount
   const highestAt = (sum: number) =>
     [...ladder].reverse().find((tier) => tier.min_topup_usd <= sum) ?? null
   const current = highestAt(total)
   const reached = highestAt(after)
   const next = ladder.find((tier) => tier.min_topup_usd > after) ?? null
-  const target = next ? next.min_topup_usd : after
-  const share = (value: number) => `${Math.min(100, (value / target) * 100)}%`
+  const scale = Math.max(next ? next.min_topup_usd : top.min_topup_usd, 0.01)
+  const at = (value: number) => Math.min(100, (Math.max(value, 0) / scale) * 100)
   const unlocks = reached !== null && reached.id !== current?.id
+  const marks = ladder.filter(
+    (tier) => tier.min_topup_usd > 0 && tier.min_topup_usd <= scale
+  )
+  const money = (value: number) => `USD ${formatNumber(value, locale)}`
 
   let headline = ''
   if (unlocks) {
@@ -610,32 +617,66 @@ function TierProgress(props: {
         usd: formatNumber(Math.ceil((next.min_topup_usd - after) * 100) / 100, locale),
         tier: next.name,
       })
-    : null
+    : t('Highest tier reached: {{tier}} from {{usd}}', {
+        tier: top.name,
+        usd: money(top.min_topup_usd),
+      })
 
   return (
     <div className='grid max-w-md gap-1.5'>
       <p className={cn('m-0 font-medium', unlocks && 'text-pass')}>{headline}</p>
       <div
-        className='bg-muted flex h-2 overflow-hidden rounded-sm'
+        className='bg-muted relative h-2 overflow-hidden rounded-sm'
         role='meter'
         aria-valuemin={0}
-        aria-valuemax={target}
-        aria-valuenow={Math.min(after, target)}
+        aria-valuemax={scale}
+        aria-valuenow={Math.min(after, scale)}
         aria-label={t('Top-ups of the last 30 days with this amount')}
-        aria-valuetext={rest ? `${headline}. ${rest}` : headline}
+        aria-valuetext={`${headline}. ${rest}`}
       >
-        <div className='bg-foreground/40 h-full' style={{ width: share(total) }} />
         <div
-          className='bg-foreground h-full'
-          style={{ width: share(Math.min(amount, Math.max(target - total, 0))) }}
+          className={cn(
+            'absolute inset-y-0 left-0',
+            unlocks ? 'bg-pass' : 'bg-foreground'
+          )}
+          style={{ width: `${at(after)}%` }}
         />
+        <div
+          className='bg-foreground/45 absolute inset-y-0 left-0'
+          style={{ width: `${at(total)}%` }}
+        />
+        {marks.map((tier) => (
+          <div
+            key={tier.id}
+            className='bg-background absolute inset-y-0 w-0.5'
+            style={{ left: `calc(${at(tier.min_topup_usd)}% - 1px)` }}
+          />
+        ))}
+      </div>
+      <div className='text-muted-foreground relative h-4 text-[12px] leading-4'>
+        {marks.map((tier) => {
+          const pos = at(tier.min_topup_usd)
+          return (
+            <span
+              key={tier.id}
+              className={cn(
+                'absolute top-0 whitespace-nowrap tabular-nums',
+                pos >= 99 ? 'right-0' : '-translate-x-1/2'
+              )}
+              style={pos >= 99 ? undefined : { left: `${pos}%` }}
+            >
+              {tier.name} · {money(tier.min_topup_usd)}
+            </span>
+          )
+        })}
       </div>
       <p className='text-muted-foreground m-0 text-[13px]'>
         {t('USD {{total}} topped up in the last 30 days + USD {{amount}}', {
           total: formatNumber(total, locale),
           amount: formatNumber(amount, locale),
         })}
-        {rest && ` · ${rest}`}
+        {' · '}
+        {rest}
       </p>
     </div>
   )

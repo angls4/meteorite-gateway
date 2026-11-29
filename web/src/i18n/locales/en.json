@@ -8085,7 +8085,8 @@
     "Paid less": "Paid less",
     "Order {{usd}}": "Order {{usd}}",
     "Being added to balance": "Being added to balance",
-    "Amount paid": "Amount paid"
+    "Amount paid": "Amount paid",
+    "Highest tier reached: {{tier}} from {{usd}}": "Highest tier reached: {{tier}} from {{usd}}"
   },
   "Test top-up adds balance without a payment. It is for development only.": "Test top-up adds balance without a payment. It is for development only.",
   "Add test balance": "Add test balance",

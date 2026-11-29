@@ -2131,6 +2131,7 @@
     "Paid less": "Kurang bayar",
     "Order {{usd}}": "Tagihan {{usd}}",
     "Being added to balance": "Sedang masuk ke saldo",
-    "Amount paid": "Dibayar"
+    "Amount paid": "Dibayar",
+    "Highest tier reached: {{tier}} from {{usd}}": "Tier tertinggi tercapai: {{tier}} mulai {{usd}}"
   }
 }
