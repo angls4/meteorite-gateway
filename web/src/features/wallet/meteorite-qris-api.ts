@@ -37,6 +37,8 @@ export type QrisPending = {
   fee_idr: number | null
   payment_url: string
   created_at: string
+  // When the crypto invoice stops taking payments; Tako gives no expiry for QRIS.
+  expires_at: string | null
 }
 
 export type CryptoStart = {
@@ -53,6 +55,10 @@ export async function startQris(amountUsd: number): Promise<QrisStart> {
 export async function startCrypto(amountUsd: number): Promise<CryptoStart> {
   const res = await api.post('/api/meteorite/me/crypto', { amount_usd: amountUsd })
   return res.data
+}
+
+export async function cancelCrypto(id: string): Promise<void> {
+  await api.post(`/api/meteorite/me/crypto/${encodeURIComponent(id)}/cancel`)
 }
 
 export async function getQrisPending(): Promise<{ pending: QrisPending[] }> {

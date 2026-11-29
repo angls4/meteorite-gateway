@@ -241,6 +241,7 @@ func SetApiRouter(router *gin.Engine) {
 			meteoriteMe.GET("/qris/pending", controller.MeteoriteQrisPending)
 			meteoriteMe.POST("/qris", middleware.CriticalRateLimit(), controller.MeteoriteQrisStart)
 			meteoriteMe.POST("/crypto", middleware.CriticalRateLimit(), controller.MeteoriteCryptoStart)
+			meteoriteMe.POST("/crypto/:id/cancel", middleware.CriticalRateLimit(), controller.MeteoriteCryptoCancel)
 			meteoriteMe.GET("/qris/:id", controller.MeteoriteQrisStatus)
 		}
 		// meteorite: public pool levels with no personal data (STAGE2-20)
