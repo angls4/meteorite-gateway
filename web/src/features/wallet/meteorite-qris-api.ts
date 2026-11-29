@@ -68,9 +68,18 @@ export type TopupHistoryItem = {
   id: string
   created_at: string
   amount_usd: number
+  // What the provider received in USD, and so what the balance got (D-161); null before payment
+  paid_usd: number | null
   total_idr: number | null
   method: 'qris' | 'crypto' | 'test' | 'other'
-  outcome: 'waiting' | 'processing' | 'success' | 'cancelled' | 'expired' | 'failed'
+  outcome:
+    | 'waiting'
+    | 'processing'
+    | 'success'
+    | 'short'
+    | 'cancelled'
+    | 'expired'
+    | 'failed'
   asset: string | null
   network: string | null
   payment_url: string | null
